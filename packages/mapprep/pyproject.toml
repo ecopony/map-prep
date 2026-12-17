@@ -4,10 +4,11 @@ version = "0.1.0"
 description = "Shared geospatial helpers for map-prep projects"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "gdal",
+    "gdal; sys_platform == 'win32'",
     "geopandas",
     "matplotlib>=3.11.0",
     "numpy",
+    "pillow",
     "python-dotenv",
     "rasterio",
     "requests",
