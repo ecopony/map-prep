@@ -1,3 +1,4 @@
+import argparse
 import os
 import pandas as pd
 import geopandas as gpd
@@ -14,6 +15,12 @@ from mapprep import raster
 import dotenv
 
 dotenv.load_dotenv(dotenv.find_dotenv())
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--act-one', action='store_true',
+                help='skip the seasonality and epoch layers (about 7 GB of PRISM monthlies), '
+                     'which the three Act I maps do not use')
+args = ap.parse_args()
 
 geopackage_name = 'output/rainfall.gpkg'
 
@@ -184,46 +191,47 @@ legend.render(water_balance_colors, 'output/legend_water_balance_blocks_breaks.p
 legend.line_item('Break-even', 'output/legend_break_even.png', color='#323232cc',
                  linewidth=0.8, dashes=(7.9, 2.8), length=0.6, font='Kumbh Sans')
 
-# Seasonality: JAS (North American Monsoon season) share of annual precipitation — near 0
-# on the winter-wet Pacific coast, approaching 0.5 in the monsoon Southwest. Denominator is
-# the sum of the same twelve monthlies (not the official annual grid) so the fraction is
-# self-consistent.
-ppt_monthly = prism.monthly_normals_paths('ppt')
-raster.total(ppt_monthly[6:9], 'cache/ppt_jas_mm.tif')
-raster.total(ppt_monthly, 'cache/ppt_monthly_annual_mm.tif')
-raster.ratio('cache/ppt_jas_mm.tif', 'cache/ppt_monthly_annual_mm.tif', 'output/summer_rain_fraction.tif')
+if not args.act_one:
+    # Seasonality: JAS (North American Monsoon season) share of annual precipitation — near 0
+    # on the winter-wet Pacific coast, approaching 0.5 in the monsoon Southwest. Denominator is
+    # the sum of the same twelve monthlies (not the official annual grid) so the fraction is
+    # self-consistent.
+    ppt_monthly = prism.monthly_normals_paths('ppt')
+    raster.total(ppt_monthly[6:9], 'cache/ppt_jas_mm.tif')
+    raster.total(ppt_monthly, 'cache/ppt_monthly_annual_mm.tif')
+    raster.ratio('cache/ppt_jas_mm.tif', 'cache/ppt_monthly_annual_mm.tif', 'output/summer_rain_fraction.tif')
 
-# Months of surplus: how many months a year P >= PET. 0 across the desert Southwest,
-# winter-only counts on the Pacific coast (the Mediterranean-climate trap), 12 in the East.
-pet_monthly = aridity.hargreaves_pet_monthly(prism.monthly_normals_paths('tmin'),
-                                             prism.monthly_normals_paths('tmax'), 'cache/pet_monthly')
-aridity.surplus_months(ppt_monthly, pet_monthly, 'output/surplus_months.tif')
+    # Months of surplus: how many months a year P >= PET. 0 across the desert Southwest,
+    # winter-only counts on the Pacific coast (the Mediterranean-climate trap), 12 in the East.
+    pet_monthly = aridity.hargreaves_pet_monthly(prism.monthly_normals_paths('tmin'),
+                                                 prism.monthly_normals_paths('tmax'), 'cache/pet_monthly')
+    aridity.surplus_months(ppt_monthly, pet_monthly, 'output/surplus_months.tif')
 
-# The divide's migration: the same math over three 30-year windows of the PRISM AN 4km
-# monthly time series (DIY climatologies; first run downloads ~2.4 GB of monthlies per
-# epoch into $PRISM_DIR). All epochs derive from the same series and method so the lines
-# are comparable; the normals-based arid_humid_divide above remains the canonical present
-# line (PRISM's official product), and its 1991-2020 twin here is the one to compare
-# against the earlier epochs.
-epoch_divides = []
-for start, end in ((1901, 1930), (1946, 1975), (1991, 2020)):
-    label = f'{start}-{end}'
-    tmin = prism.monthly_climatology_paths('tmin', range(start, end + 1), 'cache/climatology')
-    tmax = prism.monthly_climatology_paths('tmax', range(start, end + 1), 'cache/climatology')
-    ppt = prism.monthly_climatology_paths('ppt', range(start, end + 1), 'cache/climatology')
-    pet = aridity.hargreaves_pet_annual(tmin, tmax, f'cache/climatology/pet_annual_{label}.tif')
-    ppt_annual = raster.total(ppt, f'cache/climatology/ppt_annual_{label}.tif')
-    ai = aridity.aridity_index(ppt_annual, pet, f'cache/climatology/aridity_index_{label}.tif')
-    epoch_divides.append(aridity.effective_divide(ai).assign(epoch=label))
-gpd.GeoDataFrame(pd.concat(epoch_divides, ignore_index=True)).to_file(
-    geopackage_name, layer='arid_humid_divide_epochs', driver='GPKG')
+    # The divide's migration: the same math over three 30-year windows of the PRISM AN 4km
+    # monthly time series (DIY climatologies; first run downloads ~2.4 GB of monthlies per
+    # epoch into $PRISM_DIR). All epochs derive from the same series and method so the lines
+    # are comparable; the normals-based arid_humid_divide above remains the canonical present
+    # line (PRISM's official product), and its 1991-2020 twin here is the one to compare
+    # against the earlier epochs.
+    epoch_divides = []
+    for start, end in ((1901, 1930), (1946, 1975), (1991, 2020)):
+        label = f'{start}-{end}'
+        tmin = prism.monthly_climatology_paths('tmin', range(start, end + 1), 'cache/climatology')
+        tmax = prism.monthly_climatology_paths('tmax', range(start, end + 1), 'cache/climatology')
+        ppt = prism.monthly_climatology_paths('ppt', range(start, end + 1), 'cache/climatology')
+        pet = aridity.hargreaves_pet_annual(tmin, tmax, f'cache/climatology/pet_annual_{label}.tif')
+        ppt_annual = raster.total(ppt, f'cache/climatology/ppt_annual_{label}.tif')
+        ai = aridity.aridity_index(ppt_annual, pet, f'cache/climatology/aridity_index_{label}.tif')
+        epoch_divides.append(aridity.effective_divide(ai).assign(epoch=label))
+    gpd.GeoDataFrame(pd.concat(epoch_divides, ignore_index=True)).to_file(
+        geopackage_name, layer='arid_humid_divide_epochs', driver='GPKG')
 
-# A century of aridity change: delta-AI between the endpoint epoch climatologies above.
-# Positive = wetter since 1901-1930 (the Plains wetting that pulled the divide west),
-# negative = drier. Magnitude caveats (AN series consistency, Hargreaves PET trend) are
-# documented in LAYERS.md; the spatial pattern is the story.
-raster.difference('cache/climatology/aridity_index_1991-2020.tif',
-                  'cache/climatology/aridity_index_1901-1930.tif', 'output/aridity_change.tif')
+    # A century of aridity change: delta-AI between the endpoint epoch climatologies above.
+    # Positive = wetter since 1901-1930 (the Plains wetting that pulled the divide west),
+    # negative = drier. Magnitude caveats (AN series consistency, Hargreaves PET trend) are
+    # documented in LAYERS.md; the spatial pattern is the story.
+    raster.difference('cache/climatology/aridity_index_1991-2020.tif',
+                      'cache/climatology/aridity_index_1901-1930.tif', 'output/aridity_change.tif')
 
 # Legend graphics for the layout, dropped in as Picture elements at 100% scale (300 dpi,
 # transparent, sized in real inches). Colors mirror the rainfall_classes symbology in the
@@ -260,7 +268,10 @@ legend.line_item('100th meridian', 'output/legend_meridian_100_water_balance.png
                  color='#1a1a1ab8', linewidth=1.0, font='Kumbh Sans')
 
 # Relief backdrops to compare: Copernicus GLO-90 hillshade vs Natural Earth manual shaded relief.
-raster.clip(ne.us_manual_shaded_relief_path(), 'output/relief_ne_msr.tif', map_bounds, dst_nodata=0)
+if os.path.exists(ne.us_manual_shaded_relief_path()):
+    raster.clip(ne.us_manual_shaded_relief_path(), 'output/relief_ne_msr.tif', map_bounds, dst_nodata=0)
+else:
+    print('Natural Earth manual shaded relief not found; skipping relief_ne_msr.tif')
 
 if os.environ.get('OPEN_TOPOGRAPHY_API_KEY'):
     conus_dem = dem.fetch(map_bounds, 'output/conus_cop90_dem.tif', demtype='COP90', resolution_arcsec=9)
@@ -275,4 +286,5 @@ if os.environ.get('OPEN_TOPOGRAPHY_API_KEY'):
                 cutline=geopackage_name, cutline_layer='ocean')
     raster.build_overviews('output/bathy_srtm15plus.tif')
 else:
-    print('OPEN_TOPOGRAPHY_API_KEY not set; skipping Copernicus GLO-90 hillshade and SRTM15+ bathymetry')
+    print('OPEN_TOPOGRAPHY_API_KEY not set; skipping Copernicus GLO-90 hillshade and SRTM15+ bathymetry '
+          '(national.py makes a relief and an ocean tint without a key)')

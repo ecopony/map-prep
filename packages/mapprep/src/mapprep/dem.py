@@ -1,10 +1,14 @@
 import math
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import dotenv
 import numpy as np
+import rasterio
 import requests
 from osgeo import gdal
+from rasterio.transform import from_origin
 
 dotenv.load_dotenv(dotenv.find_dotenv())
 gdal.UseExceptions()
@@ -82,6 +86,78 @@ def fetch(bounds, dst_path, demtype='COP90', resolution_arcsec=None, cache_dir='
         degrees = resolution_arcsec / 3600
         warp_kwargs = {'xRes': degrees, 'yRes': degrees, 'resampleAlg': 'average'}
     gdal.Warp(dst_path, slab_paths, creationOptions=GTIFF_OPTIONS, **warp_kwargs)
+    return dst_path
+
+
+COP90_BUCKET = 'https://copernicus-dem-90m.s3.amazonaws.com'
+
+
+def _read_cop90_tile(name, size):
+    for attempt in range(4):
+        try:
+            with rasterio.open(f'/vsicurl/{COP90_BUCKET}/{name}/{name}.tif') as src:
+                return src.read(1, out_shape=(size, size))
+        except rasterio.errors.RasterioIOError:
+            if attempt == 3:
+                raise
+            time.sleep(2 * (attempt + 1))
+
+
+def fetch_cop90_public(bounds, dst_path, resolution_arcsec=12):
+    """Copernicus GLO-90 for whole-degree (west, south, east, north), with no API key.
+
+    Reads each 1-degree tile of the public AWS bucket at a reduced size, so a continent
+    takes minutes rather than the full 90 m download. Reuses dst_path if it exists. Sea
+    without a tile is 0 m, so mask the ocean afterwards. Use fetch() for finer grids.
+    """
+    if os.path.exists(dst_path):
+        return dst_path
+    west, south, east, north = bounds
+    size = 3600 // resolution_arcsec
+    response = requests.get(f'{COP90_BUCKET}/tileList.txt', timeout=60)
+    response.raise_for_status()
+    available = set(response.text.split())
+    corners = {}
+    for lat in range(south, north):
+        for lon in range(west, east):
+            name = (f'Copernicus_DSM_COG_30_{"N" if lat >= 0 else "S"}{abs(lat):02d}_00_'
+                    f'{"E" if lon >= 0 else "W"}{abs(lon):03d}_00_DEM')
+            if name in available:
+                corners[name] = (lat, lon)
+    data = np.zeros(((north - south) * size, (east - west) * size), 'float32')
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR'), ThreadPoolExecutor(24) as pool:
+        tiles = pool.map(lambda name: _read_cop90_tile(name, size), corners)
+        for (lat, lon), tile in zip(corners.values(), tiles):
+            row, col = (north - lat - 1) * size, (lon - west) * size
+            data[row:row + size, col:col + size] = tile
+    os.makedirs(os.path.dirname(dst_path) or '.', exist_ok=True)
+    partial = f'{dst_path}.part'
+    with rasterio.open(partial, 'w', driver='GTiff', height=data.shape[0], width=data.shape[1],
+                       count=1, dtype='float32', crs='EPSG:4326', tiled=True,
+                       transform=from_origin(west, north, 1 / size, 1 / size),
+                       compress='deflate', predictor=3) as dst:
+        dst.write(data, 1)
+    os.replace(partial, dst_path)
+    return dst_path
+
+
+ETOPO_URL = ('https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_bed_elev_gtif/'
+             'ETOPO_2022_v1_60s_N90W180_bed.tif')
+
+
+def fetch_etopo(bounds, dst_path):
+    """ETOPO 2022 60 arc-second bedrock elevation (NOAA NCEI), land and sea floor, with no
+    API key. Reuses dst_path if it exists."""
+    if os.path.exists(dst_path):
+        return dst_path
+    west, south, east, north = bounds
+    os.makedirs(os.path.dirname(dst_path) or '.', exist_ok=True)
+    partial = f'{dst_path}.part'
+    with gdal.config_option('GDAL_DISABLE_READDIR_ON_OPEN', 'EMPTY_DIR'):
+        gdal.Translate(partial, f'/vsicurl/{ETOPO_URL}', projWin=(west, north, east, south),
+                       format='GTiff',
+                       creationOptions=['COMPRESS=DEFLATE', 'PREDICTOR=3', 'TILED=YES'])
+    os.replace(partial, dst_path)
     return dst_path
 
 
