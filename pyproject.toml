@@ -16,3 +16,14 @@ members = [
 # the pinned GDAL wheel is Windows/CPython 3.12 only, so mapprep requires it only there.
 [tool.uv]
 environments = ["sys_platform == 'win32'", "sys_platform == 'darwin'"]
+
+# uv would build the macOS source package to read this. Stating it here lets Windows lock
+# without a GDAL library or a compiler.
+[[tool.uv.dependency-metadata]]
+name = "gdal"
+version = "3.12.1"
+requires-dist = ["numpy>=2"]
+
+# GDAL's setup script otherwise passes a C++ flag to a C file, which Apple's compiler refuses.
+[tool.uv.extra-build-variables]
+gdal = { CXXFLAGS = "-std=c++17" }

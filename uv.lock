@@ -24,6 +24,11 @@ members = [
     "west-water-finish",
 ]
 
+[[manifest.dependency-metadata]]
+name = "gdal"
+version = "3.12.1"
+requires-dist = ["numpy>=2"]
+
 [[package]]
 name = "affine"
 version = "2.4.0"
@@ -248,8 +253,23 @@ requires-dist = [
 
 [[package]]
 name = "gdal"
+version = "3.12.1"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "sys_platform == 'darwin'",
+]
+dependencies = [
+    { name = "numpy", marker = "sys_platform == 'darwin'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/99/e3/5be26f3450e9d49c42a306f3f668e14661ff93149df246c325c9be8279d3/gdal-3.12.1.tar.gz", hash = "sha256:c91644f7789d73c89f8baafa4fe61cedf5182081314862c05763223ecc39070b", size = 899230, upload-time = "2025-12-18T14:30:55.206Z" }
+
+[[package]]
+name = "gdal"
 version = "3.12.2"
 source = { url = "https://github.com/cgohlke/geospatial-wheels/releases/download/v2026.2.26/gdal-3.12.2-cp312-cp312-win_amd64.whl" }
+resolution-markers = [
+    "sys_platform == 'win32'",
+]
 wheels = [
     { url = "https://github.com/cgohlke/geospatial-wheels/releases/download/v2026.2.26/gdal-3.12.2-cp312-cp312-win_amd64.whl", hash = "sha256:c65f4905007e63f86d82526fbae43441207daf2ff3ba19fdb7048bc9f8726581" },
 ]
@@ -324,7 +344,8 @@ name = "mapprep"
 version = "0.1.0"
 source = { editable = "packages/mapprep" }
 dependencies = [
-    { name = "gdal", marker = "sys_platform == 'win32'" },
+    { name = "gdal", version = "3.12.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin'" },
+    { name = "gdal", version = "3.12.2", source = { url = "https://github.com/cgohlke/geospatial-wheels/releases/download/v2026.2.26/gdal-3.12.2-cp312-cp312-win_amd64.whl" }, marker = "sys_platform == 'win32'" },
     { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "matplotlib", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
@@ -338,6 +359,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "gdal", marker = "sys_platform == 'darwin'", specifier = "==3.12.1" },
     { name = "gdal", marker = "sys_platform == 'win32'", url = "https://github.com/cgohlke/geospatial-wheels/releases/download/v2026.2.26/gdal-3.12.2-cp312-cp312-win_amd64.whl" },
     { name = "geopandas" },
     { name = "matplotlib", specifier = ">=3.11.0" },
