@@ -1,0 +1,14 @@
+[project]
+name = "west-water-finish"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "geopandas",
+    "mapprep",
+    "numpy",
+    "python-dotenv",
+    "shapely>=2.1",
+]
+
+[tool.uv.sources]
+mapprep = { workspace = true }

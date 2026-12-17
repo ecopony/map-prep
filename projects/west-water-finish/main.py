@@ -1,0 +1,30 @@
+"""Finish the Water in the West Act I maps in VectorCraft.
+
+    uv run main.py [--style cut-paper | illustrated] [water-balance | rainfall | cadillac ...]
+
+With no arguments it draws all three maps in both styles. Reads rainfall.gpkg, made by
+projects/rainfall. Overwrites the files in output/, so save hand edits under another name.
+"""
+import argparse
+from pathlib import Path
+
+import cut_paper
+import illustrated
+from sheets import MAPS
+
+STYLES = {'cut-paper': cut_paper.draw, 'illustrated': illustrated.draw}
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('maps', nargs='*', metavar='map', help=', '.join(MAPS))
+    ap.add_argument('--style', choices=STYLES, help='default: both')
+    ap.add_argument('--out', type=Path, default=Path(__file__).resolve().parent / 'output')
+    args = ap.parse_args()
+    unknown = set(args.maps) - set(MAPS)
+    if unknown:
+        ap.error(f"unknown map: {', '.join(sorted(unknown))}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    for style in [args.style] if args.style else STYLES:
+        for slug in args.maps or MAPS:
+            STYLES[style](slug, args.out / f'{slug}-{style}')
+            print(f'{slug}-{style}')

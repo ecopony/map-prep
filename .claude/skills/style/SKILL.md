@@ -5,7 +5,7 @@ description: Save and retrieve ArcGIS Pro layer styling recipes so the user neve
 
 # Style library
 
-Symbology decisions happen in ArcGIS Pro and are invisible to this repo, so the user records them here in words. `shared/styles/<name>.md` is one recipe per file; `shared/styles/README.md` is the index (name + one-line hook), kept alphabetical.
+Symbology decisions happen in ArcGIS Pro and are invisible to this repo, so the user records them here in words. Finish styles for VectorCraft live here too; their code is in the project each file names. `shared/styles/<name>.md` is one recipe per file; `shared/styles/README.md` is the index (name + one-line hook), kept alphabetical.
 
 ## Save
 

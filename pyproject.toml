@@ -9,8 +9,10 @@ members = [
     "projects/hillshade",
     "projects/rainfall",
     "projects/sky-islands",
+    "projects/west-water-finish",
 ]
 
-# The pinned GDAL wheel is Windows/CPython 3.12 only, so lock for that platform.
+# Windows runs everything. macOS runs what needs no osgeo, such as the VectorCraft finish:
+# the pinned GDAL wheel is Windows/CPython 3.12 only, so mapprep requires it only there.
 [tool.uv]
-environments = ["sys_platform == 'win32'"]
+environments = ["sys_platform == 'win32'", "sys_platform == 'darwin'"]

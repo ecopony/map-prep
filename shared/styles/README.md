@@ -1,5 +1,7 @@
 # Style library
 
-ArcGIS Pro symbology recipes, in words, so a layer treatment from one map can be repeated in the next. Managed by the `style` skill (`save "<Name>, <recipe>"` / `retrieve <name> style`). One file per style; index below, alphabetical.
+ArcGIS Pro symbology and VectorCraft finish recipes, in words, so a treatment from one map can be repeated in the next. Managed by the `style` skill (`save "<Name>, <recipe>"` / `retrieve <name> style`). One file per style; index below, alphabetical.
 
+- [Cut paper](cut-paper.md) — VectorCraft finish: flat nested bands with small shadows, halftone coast dots
+- [Illustrated](illustrated.md) — VectorCraft finish: cut paper plus inked coast, lettering, plants and paper texture
 - [Treecover subtle](treecover-subtle.md) — saved Pro style of the same name, 85% transparent, above hillshade
