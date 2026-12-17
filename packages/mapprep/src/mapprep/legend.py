@@ -17,12 +17,22 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.transforms as mtransforms
+from matplotlib import font_manager
 from matplotlib.patches import Rectangle
 
 _INK = '#3d3d3d'          # label ink: neutral, never a data color
 _EDGE = (0, 0, 0, 0.18)   # hairline swatch outline so pale colors hold shape on any backdrop
 
 STYLES = ('stacked', 'ramp', 'bar', 'blocks')
+
+
+def _font_missing(font, out_path):
+    """True, with a message, if font is not installed: matplotlib would substitute another
+    one and overwrite a good legend with it."""
+    if font is None or font in {f.name for f in font_manager.fontManager.ttflist}:
+        return False
+    print(f'Font {font} is not installed; {out_path} not written')
+    return True
 
 
 def _class_labels(breaks, fmt):
@@ -52,6 +62,8 @@ def render(colors, out_path, *, labels=None, breaks=None, title=None, style='sta
         where range labels like '-40--20' are unreadable and the zero break should show.
         Blocks keep swatch_w rather than widening to fit range labels.
     """
+    if _font_missing(font, out_path):
+        return out_path
     if (labels is None) == (breaks is None):
         raise ValueError('provide exactly one of labels or breaks')
     if breaks is not None and len(breaks) != len(colors) - 1:
@@ -171,6 +183,8 @@ def line_item(label, out_path, *, color=_INK, linewidth=1.0, dashes=(4.5, 2.8), 
     length: sample length in inches (default spans two swatches and their gap); a dashed
         sample is shortened to end on a whole dash.
     """
+    if _font_missing(font, out_path):
+        return out_path
     text_kw = {'color': ink, 'fontsize': fontsize}
     if font:
         text_kw['fontname'] = font

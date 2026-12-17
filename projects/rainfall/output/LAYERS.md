@@ -285,3 +285,43 @@
 - **Processing**: `mapprep/legend.py` `line_item('100th meridian', ..., color='#1a1a1ab8', linewidth=1.0, font='Kumbh Sans')` from `main.py` — near-black `#1a1a1a` at 72% opacity, 1.0 pt, default dashes 4.5 pt on / 2.8 pt off, five whole dashes, 8.5 pt label, 300 dpi transparent RGBA.
 - **Rationale**: Added 2026-11-12. The original 33%-grey meridian disappears against the dark brown deficit fills, so the line was restyled on this sheet and the legend entry has to match. The stroke is **estimated from a layout export**, not read from the Pro symbol — pass the real color, weight and transparency and re-run if they differ.
 - **Facts** *(measured 2026-11-12)*: 429x67 px @ 300 dpi (1.43 × 0.22 in), RGBA, 4 KB
+
+# Backdrops from `national.py`
+
+Made for the RustGIS versions of the three Act I maps. None of these needs an API key. Moved here on 2026-12-17 from loose scripts that ran next to the data; the script reads `rainfall.gpkg` from `main.py --act-one`.
+
+## relief_cop90_12arcsec.tif
+- **Role**: Relief backdrop for the whole frame, ocean transparent. The keyless counterpart of `relief_cop90_hillshade.tif`.
+- **Source**: Copernicus GLO-90 from the public AWS bucket `copernicus-dem-90m`; mosaic cached at `$COP90_DIR/cop90_12arcsec.tif`.
+- **Processing**: `mapprep/dem.py` `fetch_cop90_public` at 12 arcsec, then `mapprep/hillshade.py` `from_dem` with `multi_directional=True`, `z_factor=3` (the `main.py` recipe); pixels in the `ocean` layer and south of 16.5°N set to nodata; overviews built.
+- **Rationale**: Added 2026-12-15 because the OpenTopography route needs a key. 12 arcsec rather than 9 because whole 1-degree tiles are then read at a reduced size, which avoids the full 90 m download. Named for its resolution so it does not replace the 9 arcsec file.
+- **Facts** *(extracted 2026-12-17)*: EPSG:4326, 25200x12300 px @ 0.00333333 deg, bounds (-140.0000, 16.0000, -56.0000, 57.0000), uint8, nodata=0.0, overviews [2, 4, 8, 16, 32], deflate, 129.6 MB
+
+## relief_national_3km.tif
+- **Role**: The relief that the RustGIS maps draw.
+- **Source**: `relief_cop90_12arcsec.tif`.
+- **Processing**: `mapprep/raster.py` `coarsen` to 3 km in EPSG:5070, average resampling.
+- **Rationale**: Added 2026-12-15. RustGIS samples single pixels when it draws a fine grid small, which turns mountains into grain; an averaged copy near the printed pixel size draws cleanly. Not needed in ArcGIS Pro.
+- **Facts** *(extracted 2026-12-17)*: EPSG:5070, 3044x1716 px @ 3000 units, bounds (-4769439.7388, -750470.6627, 4362560.2612, 4397529.3373), uint8, nodata=0.0, overviews none, deflate, 1.0 MB
+
+## treecover_national_3km.tif
+- **Role**: Woodland tint that the RustGIS maps draw.
+- **Source**: `woodland_treecover.tif`.
+- **Processing**: `mapprep/raster.py` `coarsen` to 3 km in EPSG:5070, average resampling; cover below 15 set to nodata.
+- **Rationale**: Added 2026-12-15 for the same sampling reason as the relief copy. The 15% cut is the transparency threshold suggested for `woodland_treecover.tif`, applied to the data so that the style stays simple.
+- **Facts** *(extracted 2026-12-17)*: EPSG:5070, 3029x1698 px @ 3000 units, bounds (-4745871.7354, -696470.6627, 4341128.2646, 4397529.3373), uint8, nodata=255.0, overviews none, deflate, 0.9 MB
+
+## ocean_depth_rgb.tif
+- **Role**: Ocean backdrop with the color already in it: pale blue depth tint with soft sea-floor relief. Draw it under the land.
+- **Source**: ETOPO 2022 60 arc-second bedrock elevation (NOAA NCEI); window cached at `$ETOPO_DIR/etopo2022_60s_bed_north_america.tif`.
+- **Processing**: `mapprep/dem.py` `fetch_etopo`, then `national.py` `ocean_depth`: 2 km bilinear warp to EPSG:5070, land clamped to 0 m, Gaussian smoothing (sigma 14 km for the tint, 21 km for the relief), color ramp from 0 to −8000 m, north-west light that moves brightness by at most −4% to +2.5%.
+- **Rationale**: Added 2026-12-15. Broad smoothing keeps the sea floor quieter than the land. The color is in the file so that no raster style is needed; change the constants at the top of `national.py` to adjust the look.
+- **Facts** *(extracted 2026-12-17)*: EPSG:5070, 2650x2150 px @ 2000 units, bounds (-2700000.0000, -600000.0000, 2600000.0000, 3700000.0000), uint8, nodata=None, overviews none, deflate, 0.5 MB
+
+## ocean_wide.gpkg
+### ocean_wide
+- **Role**: Ocean polygon that extends well past the frame, so that its edge never shows on the page.
+- **Source**: Natural Earth 50m ocean.
+- **Processing**: `national.py` `ocean_wide`: clipped to (-175, 0, -30, 75), merged to one feature, segmentized at 0.5° so that edges curve correctly when projected.
+- **Rationale** *(reconstructed)*: The `ocean` layer in `rainfall.gpkg` stops at the map bounds, which are too tight for some RustGIS layouts.
+- **Facts** *(extracted 2026-12-17)*: EPSG:4326, MultiPolygon, 1 features, fields []

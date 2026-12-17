@@ -19,6 +19,17 @@ def clip(src_path, dst_path, bounds, bounds_crs='EPSG:4326', dst_nodata=None, cu
               creationOptions=['COMPRESS=DEFLATE', 'TILED=YES'])
     return dst_path
 
+def coarsen(src_path, dst_path, crs, resolution, nodata):
+    """Average a raster to a coarse grid in the map's projection.
+
+    For a GIS that samples single pixels when it draws a fine grid small, which turns
+    mountains into grain (RustGIS 0.11).
+    """
+    gdal.Warp(dst_path, src_path, dstSRS=crs, xRes=resolution, yRes=resolution,
+              resampleAlg='average', srcNodata=nodata, dstNodata=nodata,
+              creationOptions=['COMPRESS=DEFLATE', 'TILED=YES'])
+    return dst_path
+
 def build_overviews(path, levels=(2, 4, 8, 16, 32), resampling='AVERAGE'):
     """Build internal overviews so large rasters display quickly at small scales."""
     ds = gdal.Open(path, gdal.GA_Update)
