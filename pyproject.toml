@@ -9,6 +9,7 @@ members = [
     "projects/hillshade",
     "projects/rainfall",
     "projects/sky-islands",
+    "projects/west-water-3d",
     "projects/west-water-finish",
 ]
 

@@ -15,9 +15,9 @@ This is a map preparation repository containing standalone Python scripts for va
 
 The repo is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.12, single `.venv` and `uv.lock` at the root):
 
-- The root `pyproject.toml` declares workspace members. Shared code lives in the `mapprep` package (`packages/mapprep/src/mapprep/`); converted projects (`ambient-occlusion`, `carson-rem`, `conferences`, `cropland`, `forest-loss`, `hillshade`, `rainfall`, `sky-islands`, `west-water-finish` under `projects/`) each have a `pyproject.toml` declaring their dependencies plus `mapprep = { workspace = true }`.
+- The root `pyproject.toml` declares workspace members. Shared code lives in the `mapprep` package (`packages/mapprep/src/mapprep/`); converted projects (`ambient-occlusion`, `carson-rem`, `conferences`, `cropland`, `forest-loss`, `hillshade`, `rainfall`, `sky-islands`, `west-water-3d`, `west-water-finish` under `projects/`) each have a `pyproject.toml` declaring their dependencies plus `mapprep = { workspace = true }`.
 - Run a project with `uv run main.py` from its directory (or `uv run --package <name> ...` from the root). Never use `sys.path` hacks; import shared code as `from mapprep import natural_earth as ne` / `from mapprep import hillshade`.
-- **GDAL**: PyPI ships no Windows wheels, so `packages/mapprep/pyproject.toml` pins a cgohlke geospatial-wheels URL (cp312/win_amd64 only — this is why `requires-python` is pinned to 3.12). `mapprep` requires GDAL on Windows only, and the root locks for Windows and macOS. On macOS `mapprep.dem`, `mapprep.hillshade` and `mapprep.raster` do not import, so only projects that need no `osgeo`, such as `west-water-finish`, run there. Upgrading GDAL or Python means picking a new wheel from https://github.com/cgohlke/geospatial-wheels/releases.
+- **GDAL**: PyPI ships no Windows wheels, so `packages/mapprep/pyproject.toml` pins a cgohlke geospatial-wheels URL (cp312/win_amd64 only — this is why `requires-python` is pinned to 3.12). `mapprep` requires GDAL on Windows only, and the root locks for Windows and macOS. On macOS `mapprep.dem`, `mapprep.hillshade` and `mapprep.raster` do not import, so only projects that need no `osgeo`, such as `west-water-finish` and `west-water-3d`, run there. Upgrading GDAL or Python means picking a new wheel from https://github.com/cgohlke/geospatial-wheels/releases.
 - **riverrem**: PyPI's `riverrem` is a dead 0.0.1 stub. carson-rem installs it from the OpenTopography GitHub repo and declares its undeclared runtime deps (osmnx, scipy, seaborn, cmocean, requests) explicitly.
 - Unconverted projects still assume an ad-hoc environment (historically conda); convert them by adding a `pyproject.toml` and registering the directory (as `projects/<name>`) in the root workspace `members` list.
 
@@ -34,6 +34,8 @@ the repo root (not tracked). Copy `.env.example` and set the paths for your mach
 | `NHD_DIR` | USGS National Hydrography Dataset, by state code | `stylized-pdx` |
 | `DATA_DIR` | Catch-all for project-specific downloads | `wind-turbines` |
 | `RAINFALL_GPKG` | `rainfall.gpkg`, if it is not in `projects/rainfall/output/` | `west-water-finish` |
+| `WATER_BALANCE_TIF` | `water_balance_in.tif`, if it is not in `projects/rainfall/output/` | `west-water-3d` |
+| `BLENDER` | The Blender executable, if it is not in `/Applications/Blender.app` | `west-water-3d` |
 | `VECTORCRAFT_CLI` | `vectorcraft-cli`, if it is not in `/Applications/VectorCraft.app` | `mapprep.vectorcraft` |
 
 Projects reading only from a local `input/` directory (`cropland`, `ambient-occlusion`,
