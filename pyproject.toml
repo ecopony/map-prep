@@ -7,6 +7,7 @@ members = [
     "projects/conferences",
     "projects/cropland",
     "projects/forest-loss",
+    "projects/gorge-terraces",
     "projects/hillshade",
     "projects/rainfall",
     "projects/sky-islands",

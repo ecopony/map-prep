@@ -1,0 +1,49 @@
+# gorge-terraces — layers
+
+**Overview**: The Columbia River Gorge from Hood River to The Dalles as a stack of cut sheets, rendered in Blender (Cycles) under a warm lamp outside the frame. A quick test (2026-12-18) of a 3D version of the 2024 map "Stylized terrain of the Columbia Gorge". Each 40 m of elevation is one flat sheet with a true edge, so the lamp makes the shadow line that 2024 drew as an effect. There are 6 looks: `title` (the `lamp` map view with the name of the map as paper letters on the river), `shiny` (the same in polished metal), `donut` (the same as donuts with sprinkles), `lamp` (map view), `object` (tilted view from the south) and `turned` (tilted view, turned 20 degrees). No town labels, legend, scale bar or credit yet.
+
+**Script**: `main.py` and `scene.py` (branch `gorge-terraces`, 2026-12-18). `scene.py` is a copy of the one in `projects/carson-rem-3d` (branch `carson-rem-3d`).
+
+**Sources**:
+- Elevation: USGS 3DEP 1/3 arc-second, `USGS_13_n46w122_20261109.tif`, read as a window at half resolution (about 20 m) and put on a 20 m grid in EPSG:26910. `input/dem.tif`, 10 MB, 23 m to 1138 m. Public domain. The 2024 map used a NASA DEM; the USGS one is finer and the window read was already tested.
+
+## gorge-lamp.tif
+- **Role**: The map view, georeferenced. A draft for a finished sheet.
+- **Source**: `input/dem.tif`.
+- **Processing**: `model()`: empty cells at the grid edges are cut; the elevation is made smooth (Gaussian, 2 cells) so the sheet edges are smooth as cut paper; sheet number = floor((elevation - 20 m) / 40 m), 28 sheets; height of the model = sheet number x 3 cells (1.5 times true height). Color by sheet number on a ramp from dark indigo through purple and pink to yellow, after the 2024 map; alternate sheets are 7% lighter and darker so each sheet shows. Blender: orthographic camera from the top, a spot lamp at 0.7 widths above the sheet and outside the top left, weak cool room light, 256 samples, Standard view transform.
+- **Rationale**: Requested 2026-12-18 ("let's try that map real quick in blender"). The lowest sheet starts at 20 m and holds both pools of the Columbia (23 m below The Dalles Dam, 48 m above it), so the river is one dark sheet, as in 2024; a separate water test (flat and low) was tried first and split the river into pieces. Sheets of 8 cells were tried first: the shadows were long and joined, and the result was a terrain model and not a stack of sheets. The low sheets near the river (to 60 m) are also dark: Dallesport and the low parts of The Dalles are in the river sheet.
+- **Facts** *(extracted 2026-12-18)*: EPSG:26910, 2410x1746 px @ 20 units, bounds (607140.0000, 5043860.0000, 655340.0000, 5078780.0000), uint8, nodata=None, overviews none, deflate, 5.2 MB
+
+## gorge-title.tif, gorge-title.png
+- **Role**: The layout version: the `lamp` map view with "COLUMBIA RIVER GORGE" as paper letters that float above the river, follow it, and cast shadows. `gorge-title.png` is the 1800 px preview that git tracks.
+- **Source**: `input/dem.tif`; the font is Palatino from macOS (Georgia Bold until 2026-12-18: "the font is wrong too"; the first letter of each word is 1.35 times larger, as on the 2024 title).
+- **Processing**: `centerline()` in `main.py`: water is ground that is exactly flat (USGS elevation is flat on water) and lower than 60 m; for each column the middle of the longest run of water is the river; the line is made smooth along the river (Gaussian, 90 cells) so the letters follow its large curves only. `letters()`: the 18 letters go at equal steps along 5% to 95% of the line, with 1.6 steps between words, each turned to the direction of the line. In Blender each letter is a text object of size 170 cells (capitals about 2.4 km tall on the ground), 3 cells thick, cream `#f6efdc`, 44 cells above the river sheet. Same lamp, camera and sheets as `gorge-lamp`.
+- **Rationale**: Requested 2026-12-18 ("a layout version with the lettering 'columbia river gorge' sitting on the river surface, following the contour, with shadows. it probably needs to float above the water though to get a good letter sizing", then "do it on the non tilted version", "the lamp version i meant"). The river is about 1 km wide and the capitals are about 2 km, so the letters cannot lie on the water; they float, and the height gives each one a shadow on the water and the banks. 34 cells was tried first; 44 gives a clearer shadow. The centerline is from the elevation data and not from OpenStreetMap, so no new download was necessary. Limit: the letters cover parts of the river banks, and the letters near the frame edges are near the edge ("C" at the left, "E" at the right).
+- **Facts** *(extracted 2026-12-18)*: `gorge-title.tif`: EPSG:26910, 2410x1746 px @ 20 units, bounds (607140.0000, 5043860.0000, 655340.0000, 5078780.0000), uint8, nodata=None, overviews none, deflate, 5.3 MB. `gorge-title.png`: 1800x1304 px RGB, 3.2 MB.
+
+## gorge-shiny.tif, gorge-shiny.png
+- **Role**: The layout version with the letters in polished metal. The user likes this version; its font is not settled (2026-12-18: "i like shiny version but the font is wrong").
+- **Source**, **Processing**: as `gorge-title`, and: each letter is metal (metallic 1, roughness 0.08) with round edges (bevel 2.5 cells), 10 cells thick; its color goes along the title from pink `#ff4f8b` through orange to yellow `#ffe93b`, the colors of the high ground. A panel of bright stripes 2 widths above the plate is visible to glossy rays only, so the metal reflects it and the sheets do not get its light (`panel()` in `scene.py`; `METAL` in `main.py`).
+- **Rationale**: Requested 2026-12-18 ("make them flashier... maybe shiny. show off blender"). A flat mirror below a camera that looks straight down reflects only what is directly above it, so plain metal letters were one flat color; the striped panel and the round edges give the moving highlights. A first version in gold was rejected ("colors closer to the map theme"), so the colors now come from the palette. A wave texture on the panel did not show in the metal; the stripes are now calculated with a sine.
+- **Facts** *(extracted 2026-12-18)*: `gorge-shiny.tif`: EPSG:26910, 2410x1746 px @ 20 units, bounds (607140.0000, 5043860.0000, 655340.0000, 5078780.0000), uint8, nodata=None, overviews none, deflate, 5.3 MB. `gorge-shiny.png`: 1800x1304 px RGB, 3.2 MB.
+
+## gorge-donut.tif, gorge-donut.png
+- **Role**: The layout version with the letters as donuts with pink icing and sprinkles: an homage to the Blender donut tutorial. A joke version, not a candidate for the finished map.
+- **Source**, **Processing**: as `gorge-title`, and: font Arial Rounded Bold at 0.8 of the title size, with no baseline change; each letter is a dough body (`#c98a45`, 10 cells thick, 7 cells of round edge, outline 1.5 cells fatter) and an icing layer on top (`#ff3d95`, glossy with a coat, outline 4.5 cells narrower than the dough, top 1.5 cells above the dough). The icing is untidy: it is changed into a mesh, remeshed with 1.2 cell voxels, and pushed along its normals by 2 cloud noise textures (`drips`: scale 26, strength 24; `ripples`: scale 8, strength 4; mid level 0.42). The icing object is 4 times taller and scaled back to 0.25, so the noise moves the edge 4 times more than the top. Sprinkles: 9 x 2.6 cell sticks at random places and angles on the top faces of the icing, 0.0065 for each square cell, in 5 colors (yellow, white, indigo, orange, light blue). `sprinkles()` in `scene.py`; `DONUT` in `main.py`. The striped panel gives the icing its gloss.
+- **Rationale**: Requested 2026-12-18 ("maybe add a version where the letters are like sprinkled donuts as an homage to the doughnut tutorial"). The first draft had pale icing (panel too bright), letters that touched and too many sprinkles; the panel strength, the size and the density were reduced. Then the icing was "too tidy" (2026-12-18), so the noise was added. A dough outline 3 cells fatter made spikes at sharp corners (M, B); 1.5 cells does not. `render()` now deletes the cached image before it starts Blender: Blender returns 0 after a script error, and 2 drafts showed the old image.
+- **Facts** *(extracted 2026-12-18)*: `gorge-donut.tif`: EPSG:26910, 2410x1746 px @ 20 units, bounds (607140.0000, 5043860.0000, 655340.0000, 5078780.0000), uint8, nodata=None, overviews none, deflate, 5.4 MB. `gorge-donut.png`: 1800x1304 px RGB, 3.2 MB.
+
+## gorge-lamp.png, gorge-object.png
+- **Role**: Previews that git tracks. `gorge-lamp.png` is the map view at 1800 px. `gorge-object.png` is the tilted view (camera 48 degrees above the horizon, looking north) with a transparent background; it has no georeferencing.
+- **Source**, **Processing**, **Rationale**: as `gorge-lamp.tif`.
+- **Facts** *(2026-12-18)*: 1800x1304 px RGB, 3.1 MB; 1800x1014 px RGBA, 2.6 MB.
+
+## gorge-turned.png
+- **Role**: A second tilted view: the same plate with the camera turned 20 degrees (heading 340), so the plate is seen from its southeast corner with 2 side walls and its shadow on the table. Transparent background, no georeferencing.
+- **Source**, **Processing**: as `gorge-object.png`, with `heading` 340 in `LOOKS`.
+- **Rationale**: Requested 2026-12-18 ("can we add a slightly rotated version?"). Read as a turn of the camera around the plate; 20 degrees was chosen as "slightly". The lamp stays fixed to the plate, so the shadows on the sheets are the same as in the other views.
+- **Facts** *(2026-12-18)*: 1800x1191 px RGBA, 2.2 MB.
+
+## Notes for reuse
+- All values are at the top of `main.py`: `BAND`, `SHEET`, `SMOOTH`, `EDGE`, `RAMP`, `LAMP`, and for the letters `TITLE`, `FONT`, `LETTER`, `LETTER_Z`, `ALONG`. `uv run main.py --draft` makes both looks in about 30 seconds; the full renders take 75 seconds.
+- Not done: title, town labels, scale bar and credit of the 2024 map; a paper grain.
