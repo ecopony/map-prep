@@ -59,6 +59,38 @@ def lettering(d, x, y, s, size, color, justify, font, style, tracking=20):
             d.outline(ref, ink, weight, join='round')
 
 
+def draw_type(d, sheet, look):
+    """Title, notes, key and credit. Call it on the type layer."""
+    for x, justify, words, color in look['big']:
+        lettering(d, x, 88, words, 62, color, justify, 'Phosphate', 'Inline')
+    for x, words in look['small']:
+        d.label(x, 80, words, 30, 'Ink', 'Baskerville', 'Italic', 'center')
+    words, size, tracking = look['subtitle']
+    d.label(W / 2, 122, words, size, 'Ink', None, 'SemiBold', 'center', tracking)
+    for y, s in sheet['notes']:
+        d.label(58, y, s, 17)
+
+    def chip(i, box):
+        g = rotate(box.buffer(-3, join_style='mitre').buffer(3), (-1.4, 0.9, -0.5, 1.3)[i % 4])
+        d.shadow(translate(g, 1.8, 2.4), 'Key shadow', 26)
+        d.shape(path_d(g), f'Key {i}', f'Band {i}')
+
+    draw_key(d, sheet, 24, 'SemiBold', chip, look['meridian'])
+    source, base = sheet['credit'].split(' Base map: ')
+    d.label(KEY_X, 1174, source, 11.5)
+    d.label(KEY_X, 1190, f'Base map: {base}', 11.5)
+
+
+def draw_paper(d, stem):
+    """Paper on top of everything, so the key and the type share the surface of the map."""
+    d.layer('Paper')
+    with tempfile.TemporaryDirectory() as folder:
+        paper = Path(folder) / 'paper.jpg'
+        paper_texture(paper, W, H)
+        d.texture(paper)
+        d.save(stem)
+
+
 def draw(slug, stem):
     sheet, look = MAPS[slug], LOOKS[slug]
     breaks, bands = sheet['breaks'], look.get('bands', sheet['bands'])
@@ -104,29 +136,5 @@ def draw(slug, stem):
     draw_cities(d, geo, sheet, r=4.2, edge=2.2, gap=10, halo=4, styles=('SemiBold', 'Medium'))
 
     d.layer('Type')
-    for x, justify, words, color in look['big']:
-        lettering(d, x, 88, words, 62, color, justify, 'Phosphate', 'Inline')
-    for x, words in look['small']:
-        d.label(x, 80, words, 30, 'Ink', 'Baskerville', 'Italic', 'center')
-    words, size, tracking = look['subtitle']
-    d.label(W / 2, 122, words, size, 'Ink', None, 'SemiBold', 'center', tracking)
-    for y, s in sheet['notes']:
-        d.label(58, y, s, 17)
-
-    def chip(i, box):
-        g = rotate(box.buffer(-3, join_style='mitre').buffer(3), (-1.4, 0.9, -0.5, 1.3)[i % 4])
-        d.shadow(translate(g, 1.8, 2.4), 'Key shadow', 26)
-        d.shape(path_d(g), f'Key {i}', f'Band {i}')
-
-    draw_key(d, sheet, 24, 'SemiBold', chip, look['meridian'])
-    source, base = sheet['credit'].split(' Base map: ')
-    d.label(KEY_X, 1174, source, 11.5)
-    d.label(KEY_X, 1190, f'Base map: {base}', 11.5)
-
-    # On top of everything, so the key and the type share the surface of the map.
-    d.layer('Paper')
-    with tempfile.TemporaryDirectory() as folder:
-        paper = Path(folder) / 'paper.jpg'
-        paper_texture(paper, W, H)
-        d.texture(paper)
-        d.save(stem)
+    draw_type(d, sheet, look)
+    draw_paper(d, stem)
