@@ -188,6 +188,12 @@ class Drawing:
     def shadow(self, geom, name, opacity, color='Shadow'):
         return self.multiply(self.shape(path_d(geom), name, color), opacity)
 
+    def image(self, path, name):
+        """Put an embedded image the size of the sheet on the current layer."""
+        self.cmd('file.place', path=str(path), link=False,
+                 rect=[0, 0, self.width, self.height])
+        self.cmd('object.setProps', name=name)
+
     def texture(self, path, name='Paper texture'):
         """Cover the sheet with an embedded texture. Call it last, on its own layer."""
         self.cmd('file.place', path=str(path), link=False,

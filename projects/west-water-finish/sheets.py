@@ -109,8 +109,10 @@ def context(to_page, name, frame):
     return shapely.union_all(g).intersection(frame).simplify(0.4)
 
 
-def geometry(layer, count, clear=(340, 20, W - 340, 130)):
+def geometry(layer, count, clear=(340, 20, W - 340, 130), bleed=20):
     """Project and generalize one sheet. Lakes that touch the clear box are left out.
+
+    bleed: how far past the top and bottom of the page the neighbors and lakes go.
 
     sheets[c - 1] holds class c and every wetter one, so no gaps open.
     """
@@ -127,7 +129,7 @@ def geometry(layer, count, clear=(340, 20, W - 340, 130)):
     cities = {r['name']: to_page(np.array([[r.geometry.x, r.geometry.y]]))[0]
               for _, r in places.iterrows()}
 
-    frame = shapely.box(-20, -20, W + 20, H + 20)
+    frame = shapely.box(-20, -bleed, W + 20, H + bleed)
     raw = shapely.union_all(list(page.values()))
     land = raw.buffer(1.6).buffer(-2.6).buffer(1)
     land = MultiPolygon(polygons(land, 10))
@@ -162,22 +164,32 @@ def state_lines(states, land):
          if g.geom_type == 'LineString' and g.length > 3])
 
 
-def draw_meridian(d, geo, look, top):
-    """look: (weight, opacity). Dashes above `top` would run into the title."""
+def draw_meridian(d, geo, look, top, place=None):
+    """look: (weight, opacity). Dashes above `top` would run into the title.
+
+    place: moves the dashes after that test, for a sheet that is not flat.
+    """
     weight, opacity = look
     mer = gpd.read_file(DATA, layer='meridian_100_faded')
     dashes = [g for g in shapely.transform(mer.geometry.values, geo['to_page'])
               if g.bounds[1] > top and g.bounds[3] < 1010]
+    if place:
+        dashes = [place(g) for g in dashes]
     d.props(d.stroke(line_d(shapely.MultiLineString(dashes)), '100th meridian', 'Ink', weight),
             opacity=opacity)
 
 
-def draw_cities(d, geo, sheet, r, edge, gap, halo, styles):
-    """Dots and labels. A light label gets a halo in the color of the band it sits on."""
+def draw_cities(d, geo, sheet, r, edge, gap, halo, styles, at=None):
+    """Dots and labels. A light label gets a halo in the color of the band it sits on.
+
+    at: moves a city after its band is found, for a sheet that is not flat.
+    """
     for city, (x, y) in geo['cities'].items():
         here = next((c for c, g in geo['page'].items()
                      if g.intersects(shapely.Point(x + 35, y))), None)
         dark = here in sheet['light_on']
+        if at:
+            x, y = at(x, y)
         d.dot(x, y, r, f'{city} dot', 'Line', 'Ink', edge)
         color = 'Line' if dark else 'Ink'
         lines = [(y + 5.5, ' '.join(city.split()), 16.5, styles[0])]
