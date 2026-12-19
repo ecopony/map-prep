@@ -1,0 +1,16 @@
+[project]
+name = "carson-rem-3d"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "geopandas",
+    "mapprep",
+    "numpy",
+    "pillow",
+    "rasterio",
+    "scipy",
+    "shapely>=2.1",
+]
+
+[tool.uv.sources]
+mapprep = { workspace = true }

@@ -3,6 +3,7 @@ members = [
     "packages/mapprep",
     "projects/ambient-occlusion",
     "projects/carson-rem",
+    "projects/carson-rem-3d",
     "projects/conferences",
     "projects/cropland",
     "projects/forest-loss",
