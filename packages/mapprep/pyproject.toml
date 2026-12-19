@@ -5,6 +5,7 @@ description = "Shared geospatial helpers for map-prep projects"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "gdal; sys_platform == 'win32'",
+    "gdal==3.12.1; sys_platform == 'darwin'",
     "geopandas",
     "matplotlib>=3.11.0",
     "numpy",
@@ -18,7 +19,7 @@ dependencies = [
 
 # GDAL ships no Windows wheels on PyPI; use cgohlke's geospatial-wheels build (cp312 only).
 [tool.uv.sources]
-gdal = { url = "https://github.com/cgohlke/geospatial-wheels/releases/download/v2026.2.26/gdal-3.12.2-cp312-cp312-win_amd64.whl" }
+gdal = { url = "https://github.com/cgohlke/geospatial-wheels/releases/download/v2026.2.26/gdal-3.12.2-cp312-cp312-win_amd64.whl", marker = "sys_platform == 'win32'" }
 
 [build-system]
 requires = ["uv_build>=0.10,<0.11"]
