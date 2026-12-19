@@ -14,6 +14,7 @@ supported-markers = [
 members = [
     "ambient-occlusion",
     "carson-rem",
+    "carson-rem-3d",
     "conferences",
     "cropland",
     "forest-loss",
@@ -80,6 +81,31 @@ requires-dist = [
     { name = "riverrem", git = "https://github.com/OpenTopography/RiverREM" },
     { name = "scipy" },
     { name = "seaborn" },
+]
+
+[[package]]
+name = "carson-rem-3d"
+version = "0.1.0"
+source = { virtual = "projects/carson-rem-3d" }
+dependencies = [
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "mapprep", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "rasterio", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "scipy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "shapely", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "geopandas" },
+    { name = "mapprep", editable = "packages/mapprep" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "rasterio" },
+    { name = "scipy" },
+    { name = "shapely", specifier = ">=2.1" },
 ]
 
 [[package]]
