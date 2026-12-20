@@ -1,6 +1,6 @@
 """Finish The Sky Islands in VectorCraft, as an illustrated sea chart.
 
-    uv run main.py [--out DIR]
+    uv run main.py [--style chart | relief] [--out DIR]
 
 Reads the layers that projects/sky-islands makes (SKY_ISLANDS_DIR, default
 ~/geospatial-resources/sky-islands/output). Writes output/the-sky-islands-chart.png and
@@ -23,6 +23,7 @@ from pyproj import Transformer
 from scipy import ndimage
 from shapely.affinity import translate
 
+import relief as relief_model
 from mapprep import vectorcraft
 from mapprep.vectorcraft import Drawing, dot_d, line_d, paper_texture, polygons
 
@@ -54,7 +55,7 @@ COLORS = {
     'Waterline': '#6F9AB8', 'Rhumb': '#FFFFFF', 'Shadow': '#22384A',
     'Island ink': '#3F4D35', 'Coast ink': '#8496A0', 'Oak': '#7A9560', 'Pine': '#24402B',
     'Ink': '#2B4868', 'Text': '#1B3654', 'Title': '#2F5B88', 'Soft shadow': '#9DB9CB', 'Paper': '#F6F3E8',
-    'Land name': '#8B8876', 'State': '#7F9AB5', 'Sea name': '#3F6A92',
+    'Land name': '#8B8876', 'Land name on relief': '#4E4A3A', 'State': '#7F9AB5', 'Sea name': '#3F6A92',
     'Locator': '#6C95B4',
     **{f'Sea {i}': c for i, c in enumerate(SEA)},
     **{f'Island {i}': c for i, c in enumerate(ISLAND)},
@@ -113,8 +114,12 @@ def on_page(layer, crs, to_page, tolerance=0.3, bleed=40):
     return gdf[~gdf.geometry.is_empty]
 
 
-def elevation(crs, from_page, cell=2.0, bleed=40):
-    """Sample the DEM on a page grid. Returns x, y and a smoothed z, metres."""
+def elevation(crs, from_page, cell=2.0, bleed=40, step=8):
+    """Sample the DEM on a page grid. Returns x, y and z, metres.
+
+    step: read the DEM at this fraction of its 90 m cells. A 2 pt cell of the page is
+    about 1 km, so the default reads the 720 m overview.
+    """
     x = np.arange(-bleed, W + bleed + cell, cell)
     y = np.arange(-bleed, H + bleed + cell, cell)
     cache = Path(__file__).resolve().parent / 'cache' / f'elevation_{cell}.npy'
@@ -122,7 +127,6 @@ def elevation(crs, from_page, cell=2.0, bleed=40):
     if cache.exists():
         return x, y, np.load(cache)
     with rasterio.open(DATA / 'dem_cop90_aea.tif') as src:
-        step = 8  # one cell of the page grid is about 1 km: read the 720 m overview
         z = src.read([1], out_shape=(1, src.height // step, src.width // step))[0].astype(
             np.float32)
         z[z == src.nodata] = 0
@@ -197,8 +201,11 @@ def text(d, x, y, s, size, color, font=None, style='Regular', justify='left', tr
     return ref
 
 
-def curved(d, s, size, tracking, color, curve, font='Baskerville', style='Italic'):
-    """Type along a quadratic curve, centred on it."""
+def curved(d, s, size, tracking, color, curve, font='Baskerville', style='Italic', halo=0):
+    """Type along a quadratic curve, centred on it, on a paper halo when asked."""
+    if halo:
+        back = curved(d, s, size, tracking, 'Paper', curve, font, style)
+        d.props(d.outline(back, 'Paper', halo, join='round'), opacity=70)
     (x0, y0), (cx, cy), (x1, y1) = curve
     path = d.cmd('path.create', anchors=[], d=f'M{x0} {y0}Q{cx} {cy} {x1} {y1}')
     ref = d.cmd('text.createInPath', path=path, mode='onPath', text=s, size=size,
@@ -287,7 +294,7 @@ def scale_bar(d, x, y, km=100, parts=4):
         text(d, x + at, y + 24, s, 13, 'Ink', justify='center')
 
 
-def key(d, x, y):
+def key(d, x, y, trees=True):
     """Blocks for the island heights, values under the edges."""
     text(d, x, y - 12, 'Height of the islands (meters)', 15, 'Ink', style='SemiBold')
     wide, tall, gap = 62, 20, 5
@@ -298,6 +305,8 @@ def key(d, x, y):
     for i, level in enumerate((SEA_LEVEL, *ISLAND_LEVELS)):
         text(d, x + i * (wide + gap) - gap / 2 * (i > 0), y + tall + 17, f'{level:,}', 13,
              'Ink', justify='left' if i == 0 else 'center')
+    if not trees:
+        return
     oak = x + 4 * (wide + gap) + 26
     d.shape(dot_d(oak, y + 9, 5), 'Key oak', 'Oak')
     text(d, oak + 11, y + 14, 'oak woodland', 13, 'Ink')
@@ -330,7 +339,7 @@ def locator(d, crs, from_page, x, y, scale=228_000_000):
              'Extent of the sheet', 'Ink', 1.6)
 
 
-def draw(stem):
+def draw(stem, relief=False):
     crs = MAP_CRS
     to_page, from_page = projection(crs)
     page = shapely.box(0, 0, W, H)
@@ -342,8 +351,33 @@ def draw(stem):
     x, y, z = elevation(crs, from_page)
     rough_land = above(x, y, z, SEA_LEVEL, 0, 4)  # cheap stand-in for clips
 
-    d = Chart('The Sky Islands, sea chart', W, H, COLORS)
+    d = Chart(f"The Sky Islands, {'relief' if relief else 'sea chart'}", W, H, COLORS)
+    rose = (2052, 1372)
+    if relief:
+        fine = elevation(crs, from_page, cell=relief_model.CELL, bleed=0, step=4)[2]
+        look = {'sea_level': SEA_LEVEL, 'sea_levels': SEA_LEVELS, 'ocean': COLORS['Ocean'],
+                'sea': SEA, 'island': ISLAND, 'mainland': MAINLAND}
+        d.layer('Model')
+        d.image(relief_model.render(Path(stem).name, fine, islands, mainland, ocean, look,
+                                    W, H), 'Relief model')
+    else:
+        draw_sea(d, x, y, z, ocean, page)
+    draw_rhumb_lines(d, rose, page, rough_land if relief else None)
+    if not relief:
+        draw_land(d, x, y, z, islands, mainland, rough_land, page, before_islands=True)
+    draw_lines(d, crs, to_page)
+    if not relief:
+        draw_land(d, x, y, z, islands, mainland, rough_land, page, before_islands=False)
+    draw_top(d, crs, to_page, from_page, rose, relief)
+    d.layer('Paper')
+    with tempfile.TemporaryDirectory() as folder:
+        paper = Path(folder) / 'paper.jpg'
+        paper_texture(paper, W, H)
+        d.texture(paper)
+        d.save(stem)
 
+
+def draw_sea(d, x, y, z, ocean, page):
     # The desert floor as a sea: pale shoals lie on deeper sheets.
     d.layer('Sea')
     d.background('Sea 0')
@@ -355,7 +389,6 @@ def draw(stem):
         d.shape(path_d(sheet), f'Sea floor above {level} m', f'Sea {i}')
         below = sheet
 
-    rose = (2052, 1372)
     # The real sea: deeper, and cut down in steps from its coast.
     d.layer('Gulf of California')
     d.shape(path_d(ocean), 'Ocean', 'Ocean')
@@ -367,14 +400,25 @@ def draw(stem):
     d.stroke(line_d(ocean.boundary.intersection(page.buffer(-0.5))), 'Ocean coast',
              'Ocean line', 1.5)
 
+
+
+def draw_rhumb_lines(d, rose, page, land=None):
+    """Lines from the rose. On the flat chart the land covers them; `land` cuts them."""
     d.layer('Rhumb lines')
     far = 2 * W
     lines = shapely.MultiLineString([
         [rose, (rose[0] + far * np.sin(a), rose[1] - far * np.cos(a))]
         for a in np.radians(np.arange(0, 360, 22.5) - BEARING)]).intersection(page)
-    d.props(d.stroke(line_d(lines.difference(TEXT_BLOCK)), 'Rhumb lines', 'Rhumb', 0.9),
-            opacity=50)
+    lines = lines.difference(TEXT_BLOCK)
+    if land is not None:
+        lines = lines.difference(land.buffer(1))
+    d.props(d.stroke(line_d(lines), 'Rhumb lines', 'Rhumb', 0.9), opacity=50)
 
+
+def draw_land(d, x, y, z, islands, mainland, rough_land, page, before_islands):
+    """Waterlines and mainland, or with before_islands false the islands on top."""
+    if not before_islands:
+        return draw_islands(d, x, y, z, islands)
     d.layer('Waterlines')
     for r, opacity in ((2.6, 70), (5.8, 46), (9.6, 26)):
         d.props(d.stroke(line_d(rings(islands, (r,), rough_land)[0]), f'Island waterline {r}',
@@ -393,6 +437,9 @@ def draw(stem):
     d.stroke(line_d(mainland.boundary.intersection(page.buffer(-0.5))), 'Mainland coast',
              'Coast ink', 0.9)
 
+
+
+def draw_lines(d, crs, to_page):
     d.layer('Lines')
     states = on_page('states', crs, to_page)
     d.props(d.stroke(line_d(shapely.union_all(states.geometry.boundary.values)
@@ -403,6 +450,9 @@ def draw(stem):
                       'United States – Mexico', 'State', 1.5)
     d.cmd('stroke.set', ids=[border], weight=1.3, cap='butt', dash=[10, 4, 2, 4])
 
+
+
+def draw_islands(d, x, y, z, islands):
     d.layer('Islands')
     for drop, opacity in ((7, 10), (4, 14), (2, 20)):
         d.shadow(translate(islands, drop * 0.7, drop), 'Island shadow', opacity)
@@ -421,6 +471,10 @@ def draw(stem):
         islands.buffer(-0.4))
     d.shape(path_d(ink, 0), 'Inked shore', 'Island ink')
 
+
+
+def draw_top(d, crs, to_page, from_page, rose, relief):
+    """Cities, furniture and type: the same on the flat chart and on the model."""
     d.layer('Cities')
     for _, row in on_page('cities', crs, to_page).iterrows():
         cx, cy = row.geometry.x, row.geometry.y
@@ -432,12 +486,14 @@ def draw(stem):
     d.layer('Furniture')
     compass(d, *rose, 50)
     scale_bar(d, 1560, 1462)
-    key(d, 1100, 1250)
+    key(d, 1100, 1250, trees=not relief)
     locator(d, crs, from_page, 2328, 1495)
 
     d.layer('Type')
     for s, size, tracking, color, curve in COAST_NAMES:
-        curved(d, s, size, tracking, color, curve)
+        on_relief = relief and color == 'Land name'  # the terrain is busy under these
+        curved(d, s, size, tracking, 'Land name on relief' if on_relief else color, curve,
+               halo=3 if on_relief else 0)
     for s, sx, sy in STATES:
         text(d, sx, sy, s.upper(), 13.5, 'State', style='Medium', justify='center',
              tracking=260, rotation=-BEARING)
@@ -453,18 +509,13 @@ def draw(stem):
     text(d, 136, 1193, CAPTION, 16.8, 'Text', style='Medium', leading=24)
     text(d, 1560, 1528, CREDIT, 10.5, 'Ink', leading=14)
 
-    d.layer('Paper')
-    with tempfile.TemporaryDirectory() as folder:
-        paper = Path(folder) / 'paper.jpg'
-        paper_texture(paper, W, H)
-        d.texture(paper)
-        d.save(stem)
-
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
+    ap.add_argument('--style', choices=('chart', 'relief'), help='default: both')
     ap.add_argument('--out', type=Path, default=Path(__file__).resolve().parent / 'output')
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    draw(args.out / 'the-sky-islands-chart')
-    print('the-sky-islands-chart')
+    for style in [args.style] if args.style else ('chart', 'relief'):
+        draw(args.out / f'the-sky-islands-{style}', relief=style == 'relief')
+        print(f'the-sky-islands-{style}')
