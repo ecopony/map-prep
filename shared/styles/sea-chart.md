@@ -23,6 +23,7 @@ Sea floor, real sea, rhumb lines, waterlines, mainland, state lines, islands, tr
 - A locator in the color of the real sea disappears. Cut it from the mainland cream.
 - Plain triangles for the pines, the size and nearly the tone of the oaks, could not be told from them. The two symbols must differ in shape, size and tone.
 - Check each name against the islands and the other names: a state name crossed a range name, and the name of the real sea ran onto an island.
+- Body text on the sea takes no halo. A halo at 8 pt gave each letter a doubled, soft look. Use Medium weight in a dark ink (`#1B3654`), and stop the state lines, the border and the rhumb lines at the edge of the text block.
 - The trees are decoration. They show the idea of two forest zones by height, not mapped vegetation.
 - No plants in the corners, no display face: this sheet takes its manner from charts, not from the [Illustrated](illustrated.md) posters. The paper, the stepped shadows and the pen-line shore come from there.
 - Big Caslon and Baskerville come with macOS.

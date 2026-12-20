@@ -53,7 +53,7 @@ COLORS = {
     'Ocean': '#9CBFD4', 'Ocean line': '#5C87A8', 'Depth': '#2C4656',
     'Waterline': '#6F9AB8', 'Rhumb': '#FFFFFF', 'Shadow': '#22384A',
     'Island ink': '#3F4D35', 'Coast ink': '#8496A0', 'Oak': '#7A9560', 'Pine': '#24402B',
-    'Ink': '#2B4868', 'Title': '#2F5B88', 'Soft shadow': '#9DB9CB', 'Paper': '#F6F3E8',
+    'Ink': '#2B4868', 'Text': '#1B3654', 'Title': '#2F5B88', 'Soft shadow': '#9DB9CB', 'Paper': '#F6F3E8',
     'Land name': '#8B8876', 'State': '#7F9AB5', 'Sea name': '#3F6A92',
     'Locator': '#6C95B4',
     **{f'Sea {i}': c for i, c in enumerate(SEA)},
@@ -83,6 +83,7 @@ COAST_NAMES = (
 STATES = (('New Mexico', 905, 215), ('Texas', 1545, 78), ('Arizona', 440, 920),
           ('Chihuahua', 2301, 438), ('Sonora', 1340, 1140), ('Sinaloa', 2280, 1160),
           ('California', 250, 1400), ('Baja\nCalifornia', 445, 1440))
+TEXT_BLOCK = shapely.box(118, 1128, 800, 1326)  # no lines behind the subtitle and caption
 LABEL_SIDE = {}  # city name -> 'left' where the default right side is taken
 
 
@@ -368,10 +369,11 @@ def draw(stem):
 
     d.layer('Rhumb lines')
     far = 2 * W
-    lines = ''.join('M{} {}L{:.0f} {:.0f}'.format(
-        *rose, rose[0] + far * np.sin(a), rose[1] - far * np.cos(a))
-        for a in np.radians(np.arange(0, 360, 22.5) - BEARING))
-    d.props(d.stroke(lines, 'Rhumb lines', 'Rhumb', 0.9), opacity=50)
+    lines = shapely.MultiLineString([
+        [rose, (rose[0] + far * np.sin(a), rose[1] - far * np.cos(a))]
+        for a in np.radians(np.arange(0, 360, 22.5) - BEARING)]).intersection(page)
+    d.props(d.stroke(line_d(lines.difference(TEXT_BLOCK)), 'Rhumb lines', 'Rhumb', 0.9),
+            opacity=50)
 
     d.layer('Waterlines')
     for r, opacity in ((2.6, 70), (5.8, 46), (9.6, 26)):
@@ -393,10 +395,11 @@ def draw(stem):
 
     d.layer('Lines')
     states = on_page('states', crs, to_page)
-    d.props(d.stroke(line_d(shapely.union_all(states.geometry.boundary.values)),
+    d.props(d.stroke(line_d(shapely.union_all(states.geometry.boundary.values)
+                            .difference(TEXT_BLOCK)),
                      'State lines', 'State', 0.9), opacity=45)
     border = d.stroke(line_d(shapely.union_all(on_page('border', crs, to_page)
-                                               .geometry.values)),
+                                               .geometry.values).difference(TEXT_BLOCK)),
                       'United States – Mexico', 'State', 1.5)
     d.cmd('stroke.set', ids=[border], weight=1.3, cap='butt', dash=[10, 4, 2, 4])
 
@@ -445,9 +448,9 @@ def draw(stem):
         if weight:
             d.outline(ref, ink, weight, join='round')
     text(d, 136, 1010, 'The', 44, 'Title', 'Baskerville', 'Italic', halo=3)
-    text(d, 136, 1150, 'THE MADREAN ARCHIPELAGO, WITH THE SEA RAISED TO 1,600 METERS', 15,
-         'Ink', style='SemiBold', tracking=210, halo=3)
-    text(d, 136, 1192, CAPTION, 16.5, 'Ink', leading=23.5, halo=3)
+    text(d, 136, 1151, 'THE MADREAN ARCHIPELAGO, WITH THE SEA RAISED TO 1,600 METERS', 15.5,
+         'Text', style='Bold', tracking=200)
+    text(d, 136, 1193, CAPTION, 16.8, 'Text', style='Medium', leading=24)
     text(d, 1560, 1528, CREDIT, 10.5, 'Ink', leading=14)
 
     d.layer('Paper')
