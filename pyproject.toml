@@ -10,6 +10,7 @@ members = [
     "projects/gorge-terraces",
     "projects/hillshade",
     "projects/rainfall",
+    "projects/rivers",
     "projects/sky-islands",
     "projects/sky-islands-finish",
     "projects/vintage-topo",

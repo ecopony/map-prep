@@ -21,3 +21,4 @@ Sea, dots, neighbors, bands from driest to wettest, state lines, lakes, coast, m
 
 ## History
 - 2026-12-17: created (west-water-finish)
+- 2026-12-20: used for a sheet with no bands, Rivers by Discharge (`projects/west-water-finish/rivers.py`): one land sheet, rivers cut in with an edge shadow, no hillshade
