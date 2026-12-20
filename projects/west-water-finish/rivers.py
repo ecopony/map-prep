@@ -1,7 +1,7 @@
 """Rivers by Discharge: one sheet of land, each river cut into it as wide as its flow.
 
 The sheet has no classes, so it does not use the band code of cut_paper.py and
-illustrated.py. It keeps their sea, neighbors, coast, cities, type and paper. The
+illustrated.py. It keeps their sea, neighbors, coast, cities, type and paper, but has no plants. The
 illustrated style adds hillshade on the land. Reads rivers.gpkg, made by projects/rivers.
 """
 import os
@@ -17,7 +17,6 @@ from shapely.affinity import translate
 import cut_paper
 import illustrated
 from mapprep.vectorcraft import Drawing, coast_dots_d, line_d, paper_texture, path_d, polygons
-from plants import PLANTS
 from sheets import (CRS, H, KEY_X, KEY_Y, MAPS, W, draw_cities, draw_meridian, geometry,
                     state_lines)
 
@@ -225,9 +224,6 @@ def illustrated_sheet(slug, stem):
                  'River': '#1B5A80', 'River name': '#123F5C'})
     base(d, geo, reach=34)
     draw_rivers(d, water['far'], 'Rivers in Canada and Mexico', 'River', 50)
-
-    d.layer('Illustrations')
-    PLANTS[slug](d)
 
     with tempfile.TemporaryDirectory() as folder:
         d.layer('Land')
