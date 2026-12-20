@@ -6,8 +6,16 @@ the north, Sierra Madre Occidental to the south), keep what is disconnected from
 attribute each island with its woodland cover so high-but-treeless terrain can be excluded.
 The threshold is the map's sea level; banded thresholds give the reverse-bathymetry tint.
 Brief: mapmaking/projects/sky-islands/brief.md
+
+    uv run main.py           everything (needs much more than 16 GB of memory)
+    uv run main.py --lean    the layers of the finished sheet, within 16 GB
+
+Writes to output/ and cache/ in the current directory. Without OPEN_TOPOGRAPHY_API_KEY the
+DEM comes from the public Copernicus bucket, at the same 3 arc-seconds.
 """
+import math
 import os
+import sys
 
 import dotenv
 import geopandas as gpd
@@ -27,6 +35,11 @@ from mapprep import raster
 
 dotenv.load_dotenv(dotenv.find_dotenv())
 gdal.UseExceptions()
+
+# --lean: skip the full-frame `elevation_bands` (classify_to_polygons upsamples the whole
+# 840-million-pixel grid in float64) and cut the island bands from a DEM window instead.
+lean = '--lean' in sys.argv
+here = os.path.dirname(os.path.abspath(__file__))
 
 geopackage_name = 'output/sky-islands.gpkg'
 os.makedirs('output', exist_ok=True)
@@ -92,11 +105,11 @@ states.to_file(geopackage_name, layer='states', driver='GPKG')
 # sit on the 10m state edges): dissolve each country, take the shared edge of the two.
 us = states[states['admin'] == 'United States of America'].dissolve().geometry.iloc[0]
 mx = states[states['admin'] == 'Mexico'].dissolve().geometry.iloc[0]
-border = gpd.GeoDataFrame({'name': ['United States – Mexico']},
+border = gpd.GeoDataFrame({'name': ['United States â€“ Mexico']},
                           geometry=[us.boundary.intersection(mx.boundary)], crs=states.crs)
 border = border.explode(index_parts=False)
 border = border[border.geom_type.isin(['LineString', 'MultiLineString'])].dissolve()
-border['name'] = 'United States – Mexico'
+border['name'] = 'United States â€“ Mexico'
 border.to_file(geopackage_name, layer='border', driver='GPKG')
 # The real ocean (Gulf of California / Pacific in the SW corner), to style distinctly from
 # the desert "sea" so the metaphor doesn't collide with actual water.
@@ -110,7 +123,7 @@ places[['name', 'adm0name', 'scalerank', 'pop_max', 'geometry']].to_file(geopack
 # not in the source at this scalerank, so El Paso carries both names.
 city_names = ['Tucson', 'Phoenix', 'El Paso', 'Hermosillo', 'Chihuahua', 'Albuquerque']
 cities = places[places['name'].isin(city_names)].copy()
-cities['label'] = cities['name'].replace({'El Paso': 'El Paso / Ciudad Juárez'})
+cities['label'] = cities['name'].replace({'El Paso': 'El Paso / Ciudad JuÃ¡rez'})
 cities[['name', 'label', 'adm0name', 'pop_max', 'geometry']].to_file(geopackage_name, layer='cities', driver='GPKG')
 
 # USGS Fenneman physiographic divisions (CONUS only) - reference for placing the mainland
@@ -140,7 +153,14 @@ countries[['ADMIN', 'ISO_A3', 'CONTINENT', 'geometry']].rename(columns=str.lower
 # --- Elevation -----------------------------------------------------------------------
 # Copernicus GLO-90 (cross-border; GLO-30 would be 9x the data for no gain at 1:2-3M),
 # warped once to the equal-area grid so every derived raster shares it.
-dem_geo = dem.fetch(map_bounds, 'cache/cop90_geographic.tif', demtype='COP90')
+if os.environ.get('OPEN_TOPOGRAPHY_API_KEY'):
+    dem_geo = dem.fetch(map_bounds, 'cache/cop90_geographic.tif', demtype='COP90')
+else:
+    # The same GLO-90 tiles, read whole from the public bucket; it takes whole degrees.
+    west, south, east, north = map_bounds
+    dem_geo = dem.fetch_cop90_public(
+        (math.floor(west), math.floor(south), math.ceil(east), math.ceil(north)),
+        'cache/cop90_public_3arcsec.tif', resolution_arcsec=3)
 dem_path = 'output/dem_cop90_aea.tif'
 gdal.Warp(dem_path, dem_geo, dstSRS=crs_aea, xRes=pixel_m, yRes=pixel_m, resampleAlg='bilinear',
           outputBounds=tuple(frame.to_crs(crs_aea).total_bounds), dstNodata=-9999,
@@ -165,8 +185,8 @@ with rasterio.open(dem_path) as src:
     transform = src.transform
     nodata = src.nodata
 with rasterio.open(treecover_path) as src:
-    treecover = src.read(1).astype(np.float32)
-    treecover[treecover == 255] = np.nan
+    treecover = src.read(1)
+    treecover[treecover == 255] = 0   # nodata counts as no trees
 
 high = (elevation >= shoreline_m) & (elevation != nodata)
 # 8-connectivity: diagonal pixel contacts count as land bridges, which errs toward merging
@@ -188,12 +208,14 @@ pixel_km2 = (pixel_m / 1000) ** 2
 index = np.arange(1, count + 1)
 area_km2 = ndimage.sum_labels(high, labels, index) * pixel_km2
 elev_max = ndimage.maximum(elevation, labels, index)
-tree_max = ndimage.maximum(np.nan_to_num(treecover, nan=0), labels, index)
-tree_mean = ndimage.mean(np.nan_to_num(treecover, nan=0), labels, index)
+tree_max = ndimage.maximum(treecover, labels, index).astype(np.float32)
+tree_mean = ndimage.mean(treecover, labels, index)
+del treecover
 
 records = []
-for geometry, value in features.shapes(labels.astype(np.int32), mask=high, transform=transform):
+for geometry, value in features.shapes(labels.astype(np.int32, copy=False), mask=high, transform=transform):
     records.append({'island_id': int(value), 'geometry': shape(geometry)})
+del labels
 polys = gpd.GeoDataFrame(records, crs=crs_aea).dissolve(by='island_id', as_index=False)
 polys['area_km2'] = area_km2[polys['island_id'] - 1]
 polys['elev_max_m'] = elev_max[polys['island_id'] - 1]
@@ -233,7 +255,7 @@ islands = islands.sort_values('area_km2', ascending=False)
 # 3 = named but normally unlabeled): 39 labels on this archipelago crammed together
 # (2026-09-19), so the label class is `tier <= 1` or `tier <= 2`, not `name IS NOT NULL`.
 name_match_km = 5
-names = pd.read_csv('names.csv', encoding='utf-8')
+names = pd.read_csv(os.path.join(here, 'names.csv'), encoding='utf-8')
 name_pts = gpd.GeoDataFrame(names, geometry=gpd.points_from_xy(names.lon, names.lat),
                             crs='EPSG:4326').to_crs(crs_aea)
 matched = gpd.sjoin_nearest(name_pts, islands[['island_id', 'geometry']], how='left',
@@ -266,9 +288,17 @@ print(islands[['island_id', 'area_km2', 'elev_max_m', 'treecover_max']].head(60)
 # --- Hypsometric tint bands ----------------------------------------------------------
 # Smoothed/generalized so the bands read as a chart at 1:2-3M; the islands layer above is
 # the precise (unsmoothed) derivation, so the two will differ slightly along the shoreline.
-tint = raster.classify_to_polygons(dem_path, tint_breaks, smooth_sigma=2, upsample=2,
+tint_source = dem_path
+if lean:
+    # Only the island bands are on the sheet, so classify a window around the islands.
+    xmin, ymin, xmax, ymax = islands.total_bounds
+    tint_source = 'cache/dem_islands_window.tif'
+    gdal.Translate(tint_source, dem_path, creationOptions=dem.GTIFF_OPTIONS,
+                   projWin=(xmin - 5000, ymax + 5000, xmax + 5000, ymin - 5000))
+tint = raster.classify_to_polygons(tint_source, tint_breaks, smooth_sigma=2, upsample=2,
                                    sieve_pixels=200, simplify_tolerance=60)
-tint.to_crs(crs_out).to_file(geopackage_name, layer='elevation_bands', driver='GPKG')
+if not lean:
+    tint.to_crs(crs_out).to_file(geopackage_name, layer='elevation_bands', driver='GPKG')
 
 # The bands above the shoreline clipped to the islands (2026-09-20): a hypsometric step or
 # two inside the island green, so the tall ranges (Pinalenos, Chiricahuas) show a summit

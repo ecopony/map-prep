@@ -23,6 +23,7 @@ members = [
     "mapprep",
     "rainfall",
     "sky-islands",
+    "sky-islands-finish",
     "vintage-topo",
     "west-water-finish",
 ]
@@ -730,6 +731,37 @@ dependencies = [
 requires-dist = [
     { name = "mapprep", editable = "packages/mapprep" },
     { name = "python-dotenv" },
+]
+
+[[package]]
+name = "sky-islands-finish"
+version = "0.1.0"
+source = { virtual = "projects/sky-islands-finish" }
+dependencies = [
+    { name = "contourpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "mapprep", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pyproj", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "rasterio", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "scipy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "shapely", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "contourpy" },
+    { name = "geopandas" },
+    { name = "mapprep", editable = "packages/mapprep" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "pyproj" },
+    { name = "python-dotenv" },
+    { name = "rasterio" },
+    { name = "scipy" },
+    { name = "shapely", specifier = ">=2.1" },
 ]
 
 [[package]]
