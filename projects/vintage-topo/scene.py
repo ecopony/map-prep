@@ -98,7 +98,14 @@ def sun_light(scene, spec, light):
     gain = 0.9 / ((1.0 - sky) / math.sin(e) + sky)
     sun.data.energy = gain * math.pi * (1.0 - sky) / math.sin(e)
     sun.data.angle = math.radians(light['sun_softness'])  # wide sun: soft shadow edges
-    room(scene, (1, 1, 1), gain * sky)
+    # A sun with a color gets a sky of the opposite color, so the two together stay
+    # white on flat ground: the paper keeps its color, lit slopes go to the color of
+    # the sun and shade goes to the color of the sky.
+    r, g, b = light.get('sun_color', (1, 1, 1))
+    luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    color = (r / luma, g / luma, b / luma)
+    sun.data.color = color
+    room(scene, tuple(max((1 - (1 - sky) * c) / sky, 0) for c in color), gain * sky)
 
 
 def lamp_light(scene, spec, light):

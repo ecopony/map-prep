@@ -1,8 +1,8 @@
 # vintage-topo — layer documentation
 
 **Map**: Nehalem Quadrangle, 1985, with Blender relief (brief: `mapmaking/projects/vintage-topo-nehalem/brief.md`). No ArcGIS Pro project; RustGIS is the finishing tool if a finish is wanted.
-**Script**: `main.py` and `scene.py` (branch `vintage-topo-blender`, 2026-12-18)
-**Overview**: A scanned USGS sheet gets modern terrain. Blender (Cycles) renders light only on a white model of the whole sheet: flat paper at zero, the terrain inside the neatline at 2 times its true height, an orthographic camera straight down. The script multiplies that light onto the scan. There are 2 looks, and each is a full alternative, not a layer of the other. Sun (`uv run main.py nehalem`): `nehalem-relief.tif` is the finished image and `nehalem-shade.tif` is its light as a separate layer for a Multiply blend. Lamp (`uv run main.py nehalem --look lamp`): `nehalem-lamp.tif` and `nehalem-lamp-shade.tif`, the sheet as if a warm table lamp shines on it. This project replaces the method of the 2024 map in `archive/vintage-topo` (ArcGIS Pro hillshade stack and Sky Model shadows); the archive stays as the record of that version.
+**Script**: `main.py` and `scene.py` (branch `vintage-topo-blender`, 2026-12-18; bold look on branch `vintage-topo-bold-relief`, 2026-12-20)
+**Overview**: A scanned USGS sheet gets modern terrain. Blender (Cycles) renders light only on a white model of the whole sheet: flat paper at zero, the terrain inside the neatline at 2 times its true height, an orthographic camera straight down. The script multiplies that light onto the scan. There are 3 looks, and each is a full alternative, not a layer of the other. Sun (`uv run main.py nehalem`): `nehalem-relief.tif` is the finished image and `nehalem-shade.tif` is its light as a separate layer for a Multiply blend. Lamp (`uv run main.py nehalem --look lamp`): `nehalem-lamp.tif` and `nehalem-lamp-shade.tif`, the sheet as if a warm table lamp shines on it. Bold (`uv run main.py nehalem --look bold`): `nehalem-bold.tif` and `nehalem-bold-shade.tif`, the sun look with stronger relief and a warm sun. This project replaces the method of the 2024 map in `archive/vintage-topo` (ArcGIS Pro hillshade stack and Sky Model shadows); the archive stays as the record of that version.
 
 Sources, both USGS and public domain, are downloaded to `input/` (not in git) with `uv run main.py fetch nehalem`:
 - Scan: USGS Historical Topographic Map Collection, Nehalem OR 1985, 1:24,000, scan 280907 (`.../Maps/HistoricalTopo/GeoTIFF/OR/OR_Nehalem_280907_1985_24000_geo.tif`).
@@ -46,8 +46,26 @@ Sources, both USGS and public domain, are downloaded to `input/` (not in git) wi
 - **Role**: Preview of `nehalem-lamp.tif` for git and for the brief. Not a layer.
 - **Facts** *(2026-12-18)*: 1309x1600 px, RGB, 3.0 MB. No georeferencing.
 
+## nehalem-bold.tif
+- **Role**: A third finished map: the sun look with stronger relief, warm light on the lit slopes and cool shade. An alternative to `nehalem-relief.tif`.
+- **Source**: The same scan and DEM as `nehalem-relief.tif`.
+- **Processing**: The `bold` entry of `LOOKS` in `main.py`. Against the sun look: terrain at 2.5 times its true height (2.0), sun elevation 40 degrees (45), sun 15 degrees wide (8), sky 0.3 (0.4), and `highlight` 1.0 (0.5), so lit slopes keep their full gain. The sun has the color (1.0, 0.95, 0.85). `sun_light()` in `scene.py` gives the sky the opposite color, `(1 - (1 - sky) * sun) / sky` for each band, so sun and sky together are white on flat ground. `render()` divides each band by its own median on flat cells. A look can now carry its own `exaggeration`, `shadow` and `highlight`; the sun and lamp looks do not, and their results did not change.
+- **Rationale**: Requested 2026-12-20, after a look at the vintage relief prints of Muir Way: can their methods make this map better? The pipeline already had their method (path-traced light, orthographic camera, soft sun, multiply on the scan). The difference was strength: on the sun look, shade on the hills was mild and the light was gray. Seven variants were compared at a quarter of the resolution. Rejected: sun 35 degrees with 3 times height and color (1.0, 0.90, 0.72), because the margin shadow was a strong blue and cast shadows covered type on the north slopes of the map; sun 30 degrees with 4 times height, because the margin shadow reached the archive stamp; a sun 20 degrees wide, because the margin shadow lost its edge and the sheet looked less like an object; sun 45 degrees with 3 times height and sky 0.25, because the margin shadow was too dark. The values here were the middle of those. The measured light on flat paper is 1.00 in all 3 bands, so paper, sea and margin keep the scan colors. Values set by eye on previews; no print test.
+- **Facts** *(extracted 2026-12-20)*: same projection and grid as `nehalem-relief.tif`, 6592x8058 px @ 2.032 units, bounds (-6578.7694, -1779.1062, 6816.1746, 14594.7498), uint8, nodata=None, overviews none, deflate, 67.6 MB
+
+## nehalem-bold-shade.tif
+- **Role**: The light of the bold look alone, as 3 color bands. Put it over the original scan with a Multiply blend.
+- **Source**: The same render as `nehalem-bold.tif`.
+- **Processing**: The toned light, limited to 1.0 for each band and encoded with the sRGB curve.
+- **Rationale**: The same purpose as `nehalem-shade.tif`. It has 3 bands because the light has color. The limit matters more here: this look gets much of its effect from the gain on lit slopes, and a Multiply blend cannot show it. Use `nehalem-bold.tif` for the full look.
+- **Facts** *(extracted 2026-12-20)*: same projection and grid as `nehalem-relief.tif`, 6592x8058 px @ 2.032 units, bounds (-6578.7694, -1779.1062, 6816.1746, 14594.7498), uint8, nodata=None, overviews none, deflate, 10.7 MB
+
+## nehalem-bold.png
+- **Role**: Preview of `nehalem-bold.tif` for git and for the brief. Not a layer.
+- **Facts** *(2026-12-20)*: 1309x1600 px, RGB, 3.1 MB. No georeferencing.
+
 ## Notes for reuse
-- A new look is one more entry in `LOOKS` in `main.py`. To move the lamp, change `at`; a lower lamp gives more falloff and longer shadows.
+- A new look is one more entry in `LOOKS` in `main.py`. For a sun look, `sun_color`, `exaggeration`, `shadow` and `highlight` are optional. To move the lamp, change `at`; a lower lamp gives more falloff and longer shadows.
 - A second sheet is one more entry in `SHEETS`: the scan address, the DEM tile address, the neatline corners and the datum of the sheet. The 1891 Ashland sheet is the other map of the 2024 work.
 - The scans are in a custom projection for each sheet. Do not expect an EPSG code.
 - A render of the full sheet takes about 2.5 minutes on this Mac (Metal GPU). `cache/` holds the height grid and the light; it is not in git.

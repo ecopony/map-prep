@@ -6,7 +6,7 @@ a white model of the whole sheet; this script multiplies that light onto the sca
 
     uv run main.py fetch nehalem     # download the scan and the DEM window to input/
     uv run main.py nehalem           # prepare, render, composite to output/
-    uv run main.py nehalem --look lamp
+    uv run main.py nehalem --look lamp   # or --look bold
 
 Rationale and layer notes: output/LAYERS.md. Set BLENDER if Blender is not in the
 default macOS place.
@@ -52,11 +52,19 @@ HIGHLIGHT = 0.5      # part of the light above 1.0 that is kept on lit slopes
 
 # A look is one way to light the sheet. white: the percentile of the light on flat
 # paper that becomes 1.0. files: the names in output/ of the image and of its light.
+# A look can replace EXAGGERATION, SHADOW and HIGHLIGHT with its own `exaggeration`,
+# `shadow` and `highlight`.
 LOOKS = {
     # A distant sun. The light is the same on the whole sheet, so flat paper keeps the
     # colors of the scan.
     'sun': {'kind': 'sun', 'sun_azimuth': 315, 'sun_elevation': 45, 'sun_softness': 8,
             'sky': 0.4, 'white': 50, 'files': ('relief', 'shade')},
+    # The sun look with more relief: a lower and wider sun, higher terrain, less sky,
+    # and the full gain on lit slopes. The sun is a little warm and the sky gets the
+    # opposite color, so lit slopes are warm, shade is cool and flat paper is the scan.
+    'bold': {'kind': 'sun', 'sun_azimuth': 315, 'sun_elevation': 40, 'sun_softness': 15,
+             'sun_color': (1.0, 0.95, 0.85), 'sky': 0.3, 'exaggeration': 2.5,
+             'highlight': 1.0, 'white': 50, 'files': ('bold', 'bold-shade')},
     # A warm table lamp outside the frame, up and to the left. at: x, y and height of
     # the lamp in sheet widths, from the top left corner of the sheet. The paper is
     # brightest below the lamp, the shadows spread away from it, and the room adds a
@@ -104,7 +112,7 @@ def read_scan(path):
         return rgb, src.transform, src.crs
 
 
-def model(name, shape, affine, crs):
+def model(name, shape, affine, crs, exaggeration=EXAGGERATION):
     """Heights of the model in scan pixels on a grid of STEP pixels, and the mask of
     the cells inside the neatline. Outside the neatline the model is flat paper."""
     sheet = SHEETS[name]
@@ -122,7 +130,7 @@ def model(name, shape, affine, crs):
                   dst_crs=crs, dst_nodata=0, resampling=Resampling.cubic)
     metres = np.where(inside, metres.clip(min=0), 0)          # the sea is paper level
     pixel = abs(affine.a) * crs.linear_units_factor[1]        # metres for each scan pixel
-    return metres / pixel * EXAGGERATION, inside, corners
+    return metres / pixel * exaggeration, inside, corners
 
 
 def render(name, look, heights, inside, shape):
@@ -149,9 +157,13 @@ def render(name, look, heights, inside, shape):
         raise SystemExit((run.stdout + run.stderr)[-3000:])
     rgb = np.load(paths['light.npy'])
     # Sun: most of the flat paper and sea is in the open, so its median is the flat
-    # value. Lamp: the brightest flat paper is the white of the image.
-    flat = Image.fromarray(heights == 0).resize(rgb.shape[1::-1], Image.NEAREST)
-    rgb = rgb / np.percentile((rgb @ LUMA)[np.asarray(flat)], light['white'])
+    # value. Each band has its own median, so a sun with a color leaves no tint on the
+    # paper. Lamp: the brightest flat paper is the white of the image.
+    flat = np.asarray(Image.fromarray(heights == 0).resize(rgb.shape[1::-1], Image.NEAREST))
+    if light['kind'] == 'sun':
+        rgb = rgb / np.percentile(rgb[flat], light['white'], axis=0)
+    else:
+        rgb = rgb / np.percentile((rgb @ LUMA)[flat], light['white'])
     return np.dstack([Image.fromarray(rgb[..., i]).resize(shape[::-1], Image.BICUBIC)
                       for i in range(3)])
 
@@ -159,13 +171,13 @@ def render(name, look, heights, inside, shape):
 LUMA = np.array([0.2126, 0.7152, 0.0722], 'float32')
 
 
-def tone(light):
-    """Shade below 1.0 gets the SHADOW power; lit slopes keep part of their gain.
-    The tone is on the brightness, so the color of the light does not change."""
+def tone(light, shadow=SHADOW, highlight=HIGHLIGHT):
+    """Shade below 1.0 gets the `shadow` power; lit slopes keep the `highlight` part of
+    their gain. The tone is on the brightness, so the color of the light does not change."""
     light = light.clip(min=0)
     for r in range(0, light.shape[0], 512):        # blocks keep the memory small
         y = (light[r:r + 512] @ LUMA).clip(min=1e-6)
-        toned = np.where(y < 1, y ** SHADOW, 1 + (y - 1) * HIGHLIGHT)
+        toned = np.where(y < 1, y ** shadow, 1 + (y - 1) * highlight)
         light[r:r + 512] *= (toned / y)[..., None]
     return light
 
@@ -200,18 +212,21 @@ def write(path, data, affine, crs):
 
 
 def build(name, look='sun'):
-    image, shade_name = LOOKS[look]['files']
+    spec = LOOKS[look]
+    image, shade_name = spec['files']
     rgb, affine, crs = read_scan(INPUT / f'{name}-scan.tif')
-    heights, inside, _ = model(name, rgb.shape[:2], affine, crs)
-    light = tone(render(name, look, heights, inside, rgb.shape[:2]))
+    heights, inside, _ = model(name, rgb.shape[:2], affine, crs,
+                               spec.get('exaggeration', EXAGGERATION))
+    light = tone(render(name, look, heights, inside, rgb.shape[:2]),
+                 spec.get('shadow', SHADOW), spec.get('highlight', HIGHLIGHT))
     relief = composite(rgb, light)
     OUTPUT.mkdir(exist_ok=True)
     write(OUTPUT / f'{name}-{image}.tif', relief, affine, crs)
     # For a Multiply blend over the scan in a GIS: the light, encoded like the scan.
-    # The light of the sun has no color, so one band is sufficient.
+    # Light with no color needs one band only.
     shade = np.rint(to_srgb(light) * 255).astype('uint8')
-    write(OUTPUT / f'{name}-{shade_name}.tif',
-          shade[..., 0] if look == 'sun' else shade, affine, crs)
+    gray = spec['kind'] == 'sun' and 'sun_color' not in spec
+    write(OUTPUT / f'{name}-{shade_name}.tif', shade[..., 0] if gray else shade, affine, crs)
     preview = Image.fromarray(relief)
     preview.thumbnail((PREVIEW, PREVIEW), Image.LANCZOS)
     preview.save(OUTPUT / f'{name}-{image}.png')
