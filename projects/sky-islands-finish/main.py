@@ -82,7 +82,7 @@ COAST_NAMES = (
 # State names: text, x, y. They run along the map's north-east direction.
 STATES = (('New Mexico', 905, 215), ('Texas', 1545, 78), ('Arizona', 440, 920),
           ('Chihuahua', 2301, 438), ('Sonora', 1340, 1140), ('Sinaloa', 2280, 1160),
-          ('California', 120, 1452), ('Baja\nCalifornia', 432, 1498))
+          ('California', 250, 1400), ('Baja\nCalifornia', 445, 1440))
 LABEL_SIDE = {}  # city name -> 'left' where the default right side is taken
 
 
