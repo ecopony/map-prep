@@ -14,6 +14,9 @@
 8. Letter the title in Big Caslon with a paper outline and a soft offset shadow. Set region and sea names in spaced Baskerville Italic on curves.
 9. Cover everything with the paper texture, Soft Light, strength 7.5.
 
+## Quiet variant
+Leave out the tree symbols, the key and the inner shadows of the island tiers. Put the real hillshade of the islands on the flat tiers instead: a page-sized image with its median at middle gray, clear outside the islands, in Soft Light at 100%. Use it when true terrain and restraint matter more than explanation.
+
 ## Draw order
 Sea floor, real sea, rhumb lines, waterlines, mainland, state lines, islands, trees, inked shore, cities, furniture, type, paper.
 

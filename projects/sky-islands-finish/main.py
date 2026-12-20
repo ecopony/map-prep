@@ -1,6 +1,6 @@
 """Finish The Sky Islands in VectorCraft, as an illustrated sea chart.
 
-    uv run main.py [--style chart | relief] [--out DIR]
+    uv run main.py [--style chart | quiet | relief | engraved] [--out DIR]
 
 Reads the layers that projects/sky-islands makes (SKY_ISLANDS_DIR, default
 ~/geospatial-resources/sky-islands/output). Writes output/the-sky-islands-chart.png and
@@ -19,6 +19,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 import shapely
+from PIL import Image
 from pyproj import Transformer
 from scipy import ndimage
 from shapely.affinity import translate
@@ -201,11 +202,12 @@ def text(d, x, y, s, size, color, font=None, style='Regular', justify='left', tr
     return ref
 
 
-def curved(d, s, size, tracking, color, curve, font='Baskerville', style='Italic', halo=0):
+def curved(d, s, size, tracking, color, curve, font='Baskerville', style='Italic', halo=0,
+           halo_color='Paper'):
     """Type along a quadratic curve, centred on it, on a paper halo when asked."""
     if halo:
-        back = curved(d, s, size, tracking, 'Paper', curve, font, style)
-        d.props(d.outline(back, 'Paper', halo, join='round'), opacity=70)
+        back = curved(d, s, size, tracking, halo_color, curve, font, style)
+        d.props(d.outline(back, halo_color, halo, join='round'), opacity=70)
     (x0, y0), (cx, cy), (x1, y1) = curve
     path = d.cmd('path.create', anchors=[], d=f'M{x0} {y0}Q{cx} {cy} {x1} {y1}')
     ref = d.cmd('text.createInPath', path=path, mode='onPath', text=s, size=size,
@@ -314,7 +316,7 @@ def key(d, x, y, trees=True):
     text(d, oak + 11, y + 36, 'pine and fir', 13, 'Ink')
 
 
-def locator(d, crs, from_page, x, y, scale=228_000_000):
+def locator(d, crs, from_page, x, y, scale=228_000_000, flat=False):
     """North and South America as a cut shape, with the sheet's outline on it."""
     k = 2 * 72 / 0.0254 / scale
     albers = '+proj=aea +lat_1=25 +lat_2=55 +lat_0=40 +lon_0=-100 +datum=WGS84'
@@ -329,9 +331,12 @@ def locator(d, crs, from_page, x, y, scale=228_000_000):
                   & (lands.admin != 'Greenland')].to_crs(albers)
     shape = shapely.transform(shapely.union_all(lands.geometry.values), place)
     shape = shape.intersection(shapely.box(0, 0, W, H)).simplify(0.25)
-    for drop, opacity in ((3.2, 16), (1.6, 24)):
+    for drop, opacity in (() if flat else ((3.2, 16), (1.6, 24))):
         d.shadow(translate(shape, drop * 0.7, drop), 'Locator shadow', opacity, 'Depth')
     d.shape(path_d(shape, 1), 'Locator', 'Mainland 0')
+    if flat:
+        d.stroke(line_d(shape.boundary.intersection(shapely.box(1, 1, W - 1, H - 1))),
+                 'Locator coast', 'Coast ink', 0.7)
     corners = np.array([[0, 0], [W, 0], [W, H], [0, H], [0, 0]], float)
     gx, gy = from_page(corners[:, 0], corners[:, 1])
     ex, ey = Transformer.from_crs(crs, albers, always_xy=True).transform(gx, gy)
@@ -339,7 +344,7 @@ def locator(d, crs, from_page, x, y, scale=228_000_000):
              'Extent of the sheet', 'Ink', 1.6)
 
 
-def draw(stem, relief=False):
+def draw(stem, relief=False, quiet=False):
     crs = MAP_CRS
     to_page, from_page = projection(crs)
     page = shapely.box(0, 0, W, H)
@@ -351,12 +356,14 @@ def draw(stem, relief=False):
     x, y, z = elevation(crs, from_page)
     rough_land = above(x, y, z, SEA_LEVEL, 0, 4)  # cheap stand-in for clips
 
-    d = Chart(f"The Sky Islands, {'relief' if relief else 'sea chart'}", W, H, COLORS)
+    name = 'relief' if relief else 'quiet sea chart' if quiet else 'sea chart'
+    d = Chart(f'The Sky Islands, {name}', W, H, COLORS)
     rose = (2052, 1372)
     if relief:
         fine = elevation(crs, from_page, cell=relief_model.CELL, bleed=0, step=4)[2]
         look = {'sea_level': SEA_LEVEL, 'sea_levels': SEA_LEVELS, 'ocean': COLORS['Ocean'],
-                'sea': SEA, 'island': ISLAND, 'mainland': MAINLAND}
+                'sea': SEA, 'island': ISLAND, 'mainland': MAINLAND,
+                'mainland_levels': MAINLAND_LEVELS}
         d.layer('Model')
         d.image(relief_model.render(Path(stem).name, fine, islands, mainland, ocean, look,
                                     W, H), 'Relief model')
@@ -367,14 +374,186 @@ def draw(stem, relief=False):
         draw_land(d, x, y, z, islands, mainland, rough_land, page, before_islands=True)
     draw_lines(d, crs, to_page)
     if not relief:
-        draw_land(d, x, y, z, islands, mainland, rough_land, page, before_islands=False)
-    draw_top(d, crs, to_page, from_page, rose, relief)
+        draw_islands(d, x, y, z, islands, island_shade(from_page) if quiet else None)
+    draw_top(d, crs, to_page, from_page, rose, relief, plain=quiet)
     d.layer('Paper')
     with tempfile.TemporaryDirectory() as folder:
         paper = Path(folder) / 'paper.jpg'
         paper_texture(paper, W, H)
         d.texture(paper)
         d.save(stem)
+
+
+def island_shade(from_page, ppi=150, contrast=1.0):
+    """The hillshade of the islands as a page-sized image, clear outside the islands.
+
+    Middle gray stands for the median shade, so Soft Light keeps the colors of the tiers
+    on average and only models them. Returns the path of the image.
+    """
+    out = Path(__file__).resolve().parent / 'cache' / f'island-shade-{ppi}.png'
+    out.parent.mkdir(exist_ok=True)
+    if out.exists():
+        return out
+    w, h = W * ppi // 72, H * ppi // 72
+    px, py = np.meshgrid((np.arange(w) + 0.5) * 72 / ppi, (np.arange(h) + 0.5) * 72 / ppi)
+    gx, gy = from_page(px, py)
+    with rasterio.open(DATA / 'hillshade_islands_z3_sheet.tif') as src:
+        shade = src.read(1)
+        at = [(src.bounds.top - gy) / src.res[1] - 0.5, (gx - src.bounds.left) / src.res[0] - 0.5]
+    land = shade > 0  # 0 is no data: sea and mainland
+    middle = np.median(shade[land])
+    filled = np.where(land, shade, middle).astype(np.float32)
+    gray = ndimage.map_coordinates(filled, at, order=1, mode='nearest')
+    alpha = ndimage.map_coordinates(land.astype(np.float32), at, order=1, mode='constant')
+    gray = np.clip(127.5 + (gray - middle) * contrast, 0, 255).astype(np.uint8)
+    rgba = np.dstack([gray, gray, gray, (alpha > 0.5).astype(np.uint8) * 255])
+    Image.fromarray(rgba, 'RGBA').save(out)
+    return out
+
+
+# ---------- engraved style ----------
+ENGRAVED = {
+    'Paper': '#F4F1E6', 'Sea': '#E3ECEC', 'Ocean': '#CFDFE4', 'Mainland 0': '#F1EBD8',
+    'Mainland edge': '#E2D9BE', 'Sea line': '#6E97B3', 'Ocean line': '#4F7FA2',
+    'Rhumb': '#6E97B3', 'Coast ink': '#3B566C', 'Island ink': '#2C4630',
+    'Hachure': '#34503A', 'Ink': '#22405F', 'Text': '#1B3654', 'Title': '#22405F',
+    'Land name': '#6F6A55', 'State': '#6B8AA6', 'Sea name': '#3F6A92',
+    'Island 0': '#DDE5C4', 'Island 1': '#CCDAAE', 'Island 2': '#B9CC98', 'Island 3': '#A3BC82',
+}
+MARGIN = 30  # the neatline stands this far inside the sheet
+
+
+def wave_lines(spacing=3.0, amp=0.55, length=46, step=5.0):
+    """Horizontal lines over the sheet with a slight wave, as a graver cuts water."""
+    rng = np.random.default_rng(56)
+    xs = np.arange(-10, W + 10 + step, step)
+    return [shapely.LineString(np.column_stack(
+        (xs, y0 + amp * np.sin(xs * 2 * np.pi / (length * rng.uniform(0.8, 1.25))
+                               + rng.uniform(0, 6.28)))))
+        for y0 in np.arange(2, H, spacing)]
+
+
+def hachures(islands, z, cell, pitch=2.5):
+    """Short strokes down the slopes of the islands. Returns (light side, shaded side)."""
+    rng = np.random.default_rng(1600)
+    soft = ndimage.gaussian_filter(z, 1.6)
+    gy, gx = np.gradient(soft, cell)  # metres for each point of the page
+    inside = islands.buffer(-0.6)
+    shapely.prepare(inside)
+    px, py = np.meshgrid(np.arange(0, W, pitch), np.arange(0, H, pitch * 0.9))
+    px = (px + (np.arange(px.shape[0])[:, None] % 2) * pitch / 2
+          + rng.uniform(-0.8, 0.8, px.shape)).ravel()
+    py = (py + rng.uniform(-0.8, 0.8, py.shape)).ravel()
+    keep = shapely.contains_xy(inside, px, py)
+    px, py = px[keep], py[keep]
+    at = [py / cell, px / cell]
+    dx = ndimage.map_coordinates(gx, at, order=1)
+    dy = ndimage.map_coordinates(gy, at, order=1)
+    slope = np.hypot(dx, dy)
+    steep = slope > 22  # flat tops and valley floors stay open
+    px, py, dx, dy, slope = px[steep], py[steep], dx[steep], dy[steep], slope[steep]
+    half = np.clip(slope / 55, 0.8, 2.4)
+    ux, uy = dx / slope, dy / slope
+    # Light from the upper left: a slope that falls to the lower right is in shade.
+    shade = (-ux - uy) / 2 ** 0.5 > 0.25
+    out = []
+    for side in (~shade, shade):
+        out.append(''.join(
+            f'M{a:.1f} {b:.1f}L{c:.1f} {e:.1f}' for a, b, c, e in zip(
+                px[side] - ux[side] * half[side], py[side] - uy[side] * half[side],
+                px[side] + ux[side] * half[side], py[side] + uy[side] * half[side])))
+    return out
+
+
+def draw_engraved(stem):
+    """The sheet as an engraved chart: flat color and pen lines, no shadows, no texture."""
+    crs = MAP_CRS
+    to_page, from_page = projection(crs)
+    page = shapely.box(0, 0, W, H)
+    frame = shapely.box(MARGIN, MARGIN, W - MARGIN, H - MARGIN)
+    islands = shapely.union_all(on_page('islands', crs, to_page, 0.2).geometry.values)
+    mainland = shapely.union_all(on_page('other_land', crs, to_page).geometry.values)
+    ocean = shapely.union_all(on_page('ocean', crs, to_page).geometry.values)
+    x, y, z = elevation(crs, from_page)
+    rough_land = above(x, y, z, SEA_LEVEL, 0, 4)
+    d = Chart('The Sky Islands, engraved', W, H, ENGRAVED)
+    rose = (2052, 1372)
+
+    # Water: the deeper the floor, the closer the lines. The shoals stay open.
+    d.layer('Sea')
+    d.background('Sea')
+    d.shape(path_d(ocean), 'Ocean', 'Ocean')
+    lines = wave_lines()
+    wet = page.difference(rough_land.buffer(2.5))
+    sheets = [above(x, y, z, level, 2.2, 60) for level in SEA_LEVELS]
+    floors = [page.difference(sheets[0]), *(a.difference(b) for a, b in zip(sheets, sheets[1:]))]
+    for i, (floor, every, opacity) in enumerate(zip(floors, (1, 2, 3, 6), (50, 44, 38, 32))):
+        cut = shapely.MultiLineString(lines[::every]).intersection(
+            floor.intersection(wet).difference(ocean))
+        d.props(d.stroke(line_d(cut), f'Water lines, floor {i}', 'Sea line', 0.5),
+                opacity=opacity)
+    cut = shapely.MultiLineString(lines).intersection(ocean.buffer(-3))
+    d.props(d.stroke(line_d(cut), 'Water lines, ocean', 'Ocean line', 0.55), opacity=55)
+
+    d.layer('Rhumb lines')
+    far = 2 * W
+    rhumbs = shapely.MultiLineString([
+        [rose, (rose[0] + far * np.sin(a), rose[1] - far * np.cos(a))]
+        for a in np.radians(np.arange(0, 360, 22.5) - BEARING)]).intersection(frame)
+    rhumbs = rhumbs.difference(TEXT_BLOCK).difference(rough_land.buffer(1))
+    d.props(d.stroke(line_d(rhumbs), 'Rhumb lines', 'Rhumb', 0.6), opacity=55)
+
+    d.layer('Waterlines')
+    for r, opacity in ((2.2, 85), (4.8, 62), (7.8, 42), (11.4, 26)):
+        d.props(d.stroke(line_d(rings(islands, (r,), rough_land)[0]), f'Island waterline {r}',
+                         'Sea line', 0.6), opacity=opacity)
+    solid = shapely.MultiPolygon(polygons(rough_land, 60))  # no rings around specks
+    for r, opacity in ((2.4, 60), (5.2, 36)):
+        ring = solid.buffer(r, quad_segs=4).boundary.difference(islands.buffer(12))
+        d.props(d.stroke(line_d(ring.intersection(page)), f'Coast waterline {r}', 'Sea line',
+                         0.55), opacity=opacity)
+    d.stroke(line_d(ocean.boundary.intersection(page.buffer(-0.5))), 'Ocean coast',
+             'Ocean line', 1.3)
+
+    d.layer('Land')
+    d.shape(path_d(mainland, 2), 'Mainland edge tint', 'Mainland edge')
+    d.shape(path_d(ndimage_round(rough_land, 4.5)), 'High ground without woodland',
+            'Mainland 0')
+    for i, level in enumerate(MAINLAND_LEVELS):
+        form = above(x, y, z, level, 2.0, 60).boundary
+        d.props(d.stroke(line_d(form), f'Form line {level} m', 'Land name', 0.5),
+                opacity=(45, 60)[i])
+    d.stroke(line_d(mainland.boundary.intersection(page.buffer(-0.5))), 'Mainland coast',
+             'Coast ink', 0.9)
+
+    draw_lines(d, crs, to_page)
+
+    d.layer('Islands')
+    d.shape(path_d(islands, 0.5), 'Islands', 'Island 0')
+    for i, level in enumerate(ISLAND_LEVELS, 1):
+        d.shape(path_d(above(x, y, z, level, 0.7, 8).intersection(islands), 2),
+                f'Islands above {level} m', f'Island {i}')
+    fine = elevation(crs, from_page, cell=1.0, bleed=0, step=4)[2]
+    light, shaded = hachures(islands, fine, 1.0)
+    d.props(d.stroke(light, 'Hachures, light side', 'Hachure', 0.42), opacity=80)
+    d.stroke(shaded, 'Hachures, shaded side', 'Hachure', 0.85)
+    d.stroke(line_d(islands.boundary), 'Island shore', 'Island ink', 1.0)
+
+    draw_top(d, crs, to_page, from_page, rose, relief=True, flat=True, lift=18)
+
+    d.layer('Neatline')
+    d.shape(path_d(page.difference(frame), 0), 'Margin', 'Paper')
+    for inset, weight in ((0, 2.4), (5, 0.7)):
+        ref = d.cmd('shape.rectangle', x=MARGIN + inset, y=MARGIN + inset,
+                    width=W - 2 * (MARGIN + inset), height=H - 2 * (MARGIN + inset))
+        d.cmd('paint.setFill', ids=[ref], none=True)
+        d.outline(ref, 'Ink', weight)
+    d.save(stem)
+
+
+def ndimage_round(geom, inset):
+    """The inside of a coarse land shape, with the corners rounded."""
+    return geom.buffer(-inset, quad_segs=4).buffer(inset * 0.4, quad_segs=4)
 
 
 def draw_sea(d, x, y, z, ocean, page):
@@ -416,9 +595,7 @@ def draw_rhumb_lines(d, rose, page, land=None):
 
 
 def draw_land(d, x, y, z, islands, mainland, rough_land, page, before_islands):
-    """Waterlines and mainland, or with before_islands false the islands on top."""
-    if not before_islands:
-        return draw_islands(d, x, y, z, islands)
+    """Waterlines and mainland. The state lines go between these and the islands."""
     d.layer('Waterlines')
     for r, opacity in ((2.6, 70), (5.8, 46), (9.6, 26)):
         d.props(d.stroke(line_d(rings(islands, (r,), rough_land)[0]), f'Island waterline {r}',
@@ -452,7 +629,8 @@ def draw_lines(d, crs, to_page):
 
 
 
-def draw_islands(d, x, y, z, islands):
+def draw_islands(d, x, y, z, islands, shade=None):
+    """The islands. With `shade`, a hillshade image models them and no trees stand."""
     d.layer('Islands')
     for drop, opacity in ((7, 10), (4, 14), (2, 20)):
         d.shadow(translate(islands, drop * 0.7, drop), 'Island shadow', opacity)
@@ -460,12 +638,16 @@ def draw_islands(d, x, y, z, islands):
     below = islands
     for i, level in enumerate(ISLAND_LEVELS, 1):
         sheet = above(x, y, z, level, 0.7, 8).intersection(islands)
-        d.shadow(translate(sheet, 0.9, 1.3).intersection(below), f'Island shadow {i}', 16)
+        if shade is None:
+            d.shadow(translate(sheet, 0.9, 1.3).intersection(below), f'Island shadow {i}', 16)
         d.shape(path_d(sheet, 2), f'Islands above {level} m', f'Island {i}')
         below = sheet
-    oaks, pines = trees(islands, x, y, z)
-    d.props(d.shape(oaks, 'Oaks', 'Oak'), opacity=75)
-    d.shape(pines, 'Pines', 'Pine')
+    if shade is None:
+        oaks, pines = trees(islands, x, y, z)
+        d.props(d.shape(oaks, 'Oaks', 'Oak'), opacity=75)
+        d.shape(pines, 'Pines', 'Pine')
+    else:
+        d.texture(shade, 'Island hillshade')
     # A filled shape, not a stroke: thicker at the lower right, like a pen line.
     ink = translate(islands.buffer(1.0), 0.6, 0.8).union(islands.buffer(0.45)).difference(
         islands.buffer(-0.4))
@@ -473,7 +655,7 @@ def draw_islands(d, x, y, z, islands):
 
 
 
-def draw_top(d, crs, to_page, from_page, rose, relief):
+def draw_top(d, crs, to_page, from_page, rose, relief, flat=False, lift=0, plain=False):
     """Cities, furniture and type: the same on the flat chart and on the model."""
     d.layer('Cities')
     for _, row in on_page('cities', crs, to_page).iterrows():
@@ -485,20 +667,23 @@ def draw_top(d, crs, to_page, from_page, rose, relief):
 
     d.layer('Furniture')
     compass(d, *rose, 50)
-    scale_bar(d, 1560, 1462)
-    key(d, 1100, 1250, trees=not relief)
-    locator(d, crs, from_page, 2328, 1495)
+    scale_bar(d, 1560, 1462 - lift)
+    if not plain:
+        key(d, 1100, 1250, trees=not relief)
+    locator(d, crs, from_page, 2328, 1495, flat=flat)
 
     d.layer('Type')
     for s, size, tracking, color, curve in COAST_NAMES:
-        on_relief = relief and color == 'Land name'  # the terrain is busy under these
+        on_relief = relief and not flat and color == 'Land name'  # busy terrain below
+        on_lines = flat and color == 'Sea name'  # water lines run below this name
         curved(d, s, size, tracking, 'Land name on relief' if on_relief else color, curve,
-               halo=3 if on_relief else 0)
+               halo=5 if on_lines else 3 if on_relief else 0,
+               halo_color='Ocean' if on_lines else 'Paper')
     for s, sx, sy in STATES:
         text(d, sx, sy, s.upper(), 13.5, 'State', style='Medium', justify='center',
              tracking=260, rotation=-BEARING)
-    for dx, dy, ink, weight in ((2.2, 3.0, 'Soft shadow', 4), (0, 0, 'Paper', 4),
-                                (0, 0, 'Title', 0)):
+    for dx, dy, ink, weight in (((0, 0, 'Title', 0),) if flat else (
+            (2.2, 3.0, 'Soft shadow', 4), (0, 0, 'Paper', 4), (0, 0, 'Title', 0))):
         ref = text(d, 132 + dx, 1108 + dy, 'SKY ISLANDS', 108, ink, 'Big Caslon', 'Medium',
                    tracking=150)
         if weight:
@@ -507,15 +692,22 @@ def draw_top(d, crs, to_page, from_page, rose, relief):
     text(d, 136, 1151, 'THE MADREAN ARCHIPELAGO, WITH THE SEA RAISED TO 1,600 METERS', 15.5,
          'Text', style='Bold', tracking=200)
     text(d, 136, 1193, CAPTION, 16.8, 'Text', style='Medium', leading=24)
-    text(d, 1560, 1528, CREDIT, 10.5, 'Ink', leading=14)
+
+    text(d, 1560, 1528 - lift, CREDIT, 10.5, 'Ink', leading=14,
+         halo=2.5 if flat else 0, halo_color='Ocean' if flat else 'Paper')
 
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--style', choices=('chart', 'relief'), help='default: both')
+    ap.add_argument('--style', choices=('chart', 'quiet', 'relief', 'engraved'),
+                    help='default: all')
     ap.add_argument('--out', type=Path, default=Path(__file__).resolve().parent / 'output')
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for style in [args.style] if args.style else ('chart', 'relief'):
-        draw(args.out / f'the-sky-islands-{style}', relief=style == 'relief')
+    for style in [args.style] if args.style else ('chart', 'quiet', 'relief', 'engraved'):
+        if style == 'engraved':
+            draw_engraved(args.out / f'the-sky-islands-{style}')
+        else:
+            draw(args.out / f'the-sky-islands-{style}', relief=style == 'relief',
+                 quiet=style == 'quiet')
         print(f'the-sky-islands-{style}')

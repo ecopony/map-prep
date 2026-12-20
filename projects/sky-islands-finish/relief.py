@@ -1,8 +1,9 @@
 """Relief: the land of the sea chart as a stacked-paper model, rendered in Blender.
 
-Every 100 m above the shore is one sheet, so the islands and the mainland stand up as
-layered contour models. The sea floor is five thin steps down and the real sea is the
-lowest. The camera looks straight down, so the model fills the page as the flat chart
+On the islands every 200 m above the shore is one sheet, so they stand up as layered
+contour models. The mainland is three thin sheets, so it stays behind them. The sea floor
+is five thin steps down and the real sea is the lowest. The elevation is smoothed first:
+raw terrain in 100 m sheets was far too busy. The camera looks straight down, so the model fills the page as the flat chart
 does and main.py puts the same lines, names and furniture on it.
 
 The scene script is that of projects/west-water-finish (relief_scene.py). Recipe and
@@ -17,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 from mapprep.vectorcraft import polygons
 
@@ -25,9 +27,11 @@ HERE = Path(__file__).resolve().parent
 SCENE = HERE.parent / 'west-water-finish' / 'relief_scene.py'
 
 CELL = 1.0     # page points for each cell of the model
-STEP = 100     # metres of height for one sheet of land
-SHEETS = 18    # 1,600 m to 3,400 m
-THICK = 1.9    # page points for one sheet of land: about ten times the true height
+STEP = 200     # metres of height for one sheet of an island
+SHEETS = 9     # 1,600 m to 3,400 m
+THICK = 3.4    # page points for one sheet of an island: about nine times the true height
+THIN = 1.3     # page points for one sheet of the mainland
+SMOOTH = {'island': 2.0, 'mainland': 7.0, 'sea': 4.5}  # cells, before the levels are cut
 SUN = {'sun_azimuth': 315, 'sun_elevation': 48, 'sun_softness': 4, 'sky': 0.5}
 
 
@@ -53,27 +57,31 @@ def render(name, z, islands, mainland, ocean, look, width, height, ppi=150, samp
     """Build the grid of classes, start Blender, and return the image of the model.
 
     z: elevation in metres for every CELL of the page, shape (height + 1, width + 1).
-    look: sea_level, sea_levels, and the hex colors ocean, sea, island and mainland.
+    look: sea_level, sea_levels, mainland_levels, and the hex colors ocean, sea, island
+    and mainland.
     """
     rows, cols = z.shape
     island, land = mask(islands, cols, rows), mask(mainland, cols, rows)
-    sea_floor = 1 + np.searchsorted(look['sea_levels'], np.minimum(z, look['sea_level'] - 1),
-                                    side='right')
-    level = np.clip((z - look['sea_level']) // STEP, 0, SHEETS - 1).astype(int)
+    soft = {k: ndimage.gaussian_filter(z, sigma) for k, sigma in SMOOTH.items()}
+    sea_floor = 1 + np.searchsorted(
+        look['sea_levels'], np.minimum(soft['sea'], look['sea_level'] - 1), side='right')
+    level = np.clip((soft['island'] - look['sea_level']) // STEP, 0, SHEETS - 1).astype(int)
+    tier = np.searchsorted(look['mainland_levels'], soft['mainland'], side='right')
     first = 2 + len(look['sea_levels'])  # the first class of land
     cls = np.where(island, first + level,
-                   np.where(land, first + SHEETS + level, sea_floor)).astype(np.int8)
+                   np.where(land, first + SHEETS + tier, sea_floor)).astype(np.int8)
     cls[mask(ocean, cols, rows) & ~island & ~land] = 0
 
     seas = len(look['sea_levels']) + 1
     shore = 4 + 1.1 * (seas - 1) + 1.6
     heights = [1.5, *(4 + 1.1 * k for k in range(seas)),
-               *2 * [shore + THICK * i for i in range(SHEETS)]]
-    # Most land is below 2,800 m, so the ramps use their colors up to there.
+               *[shore + THICK * i for i in range(SHEETS)],
+               *[shore + THIN * j for j in range(len(look['mainland']))]]
+    # Most islands are below 2,800 m, so the ramp uses its colors up to there.
     top = (2800 - look['sea_level']) // STEP + 1
     colors = [look['ocean'], *look['sea'],
               *ramp(look['island'], top), *[look['island'][-1]] * (SHEETS - top),
-              *ramp(look['mainland'], top), *[look['mainland'][-1]] * (SHEETS - top)]
+              *look['mainland']]
 
     cache = HERE / 'cache'
     cache.mkdir(exist_ok=True)
