@@ -1,4 +1,4 @@
-"""The three sheets: text, classes and palettes, and the geometry both styles share."""
+"""The sheets: text, classes and palettes, and the geometry the styles share."""
 import os
 from pathlib import Path
 
@@ -95,6 +95,23 @@ MAPS = {
                    "snow. Class boundaries are smoothed for legibility."),
             (1111, "Thresholds and quotations: Marc Reisner, Cadillac Desert (1986).")),
         "credit": f"Precipitation: {PRISM} {CREDIT}",
+    },
+    # No classes: rivers.py draws this sheet. "layer" only gives it the same land.
+    "rivers": {
+        "layer": "rainfall_classes_cadillac",
+        "light_on": (),
+        "meridian": (1.5, 45),
+        "title": ("RIVERS BY DISCHARGE", "#0F4C75"),
+        "subtitle": "Each river drawn as wide as the water it carries",
+        "callouts": {},
+        "notes": (
+            (938, "Line width is in proportion to average flow. A river\n"
+                  "twice as wide carries twice the water."),
+            (1003, "The Columbia carries about ten times the Colorado’s\n"
+                   "water. The lower Mississippi carries more than thirty times."),
+            (1068, "Flow is a modeled average for 1971–2000, not a gauge\n"
+                   "record. Only large rivers are shown.")),
+        "credit": f"River flow: HydroRIVERS, Lehner & Grill (2013), hydrosheds.org. {CREDIT}",
     },
 }
 

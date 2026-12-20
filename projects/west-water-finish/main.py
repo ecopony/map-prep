@@ -1,10 +1,12 @@
-"""Finish the Water in the West Act I maps in VectorCraft.
+"""Finish the Water in the West maps in VectorCraft.
 
-    uv run main.py [--style cut-paper | illustrated | relief] [water-balance | rainfall | cadillac ...]
+    uv run main.py [--style cut-paper | illustrated | relief]
+                   [water-balance | rainfall | cadillac | rivers ...]
 
 With no arguments it draws every map in every style that has it (relief: water-balance
-only, and it needs Blender). Reads rainfall.gpkg, made by
-projects/rainfall. Overwrites the files in output/, so save hand edits under another name.
+only, and it needs Blender). Reads rainfall.gpkg, made by projects/rainfall, and for the
+rivers sheet rivers.gpkg, made by projects/rivers. Overwrites the files in output/, so
+save hand edits under another name.
 """
 import argparse
 from pathlib import Path
@@ -12,10 +14,12 @@ from pathlib import Path
 import cut_paper
 import illustrated
 import relief
+import rivers
 from sheets import MAPS
 
 STYLES = {'cut-paper': cut_paper.draw, 'illustrated': illustrated.draw, 'relief': relief.draw}
 ONLY = {'relief': relief.ONLY}  # styles that do not have every map
+OWN = {'rivers': rivers.DRAW}     # sheets with their own drawing code, by style
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
@@ -29,9 +33,10 @@ if __name__ == '__main__':
     args.out.mkdir(parents=True, exist_ok=True)
     for style in [args.style] if args.style else STYLES:
         for slug in args.maps or MAPS:
-            if slug not in ONLY.get(style, MAPS):
+            draw = OWN[slug].get(style) if slug in OWN else STYLES[style]
+            if not draw or slug not in ONLY.get(style, MAPS):
                 if args.style:
                     ap.error(f'no {style} style for {slug}')
                 continue
-            STYLES[style](slug, args.out / f'{slug}-{style}')
+            draw(slug, args.out / f'{slug}-{style}')
             print(f'{slug}-{style}')

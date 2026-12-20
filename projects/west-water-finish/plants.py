@@ -259,4 +259,4 @@ def farm(d):
         line(d, tassel, f"Corn {n} tassel", "Desert dark", 2.6, 90)
 
 
-PLANTS = {"water-balance": wetland, "rainfall": rain, "cadillac": farm}
+PLANTS = {"water-balance": wetland, "rainfall": rain, "cadillac": farm, "rivers": wetland}

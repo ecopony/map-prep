@@ -22,6 +22,7 @@ members = [
     "hillshade",
     "mapprep",
     "rainfall",
+    "rivers",
     "sky-islands",
     "vintage-topo",
     "west-water-finish",
@@ -661,6 +662,21 @@ wheels = [
 name = "riverrem"
 version = "1.1.2"
 source = { git = "https://github.com/OpenTopography/RiverREM#d1efd6c765b8e9a0ae6c22dbea1e2d3a278c8dbe" }
+
+[[package]]
+name = "rivers"
+version = "0.1.0"
+source = { virtual = "projects/rivers" }
+dependencies = [
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "geopandas" },
+    { name = "python-dotenv" },
+]
 
 [[package]]
 name = "scipy"
