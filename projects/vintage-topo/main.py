@@ -6,7 +6,7 @@ a white model of the whole sheet; this script multiplies that light onto the sca
 
     uv run main.py fetch nehalem     # download the scan and the DEM window to input/
     uv run main.py nehalem           # prepare, render, composite to output/
-    uv run main.py nehalem --look lamp   # or --look bold
+    uv run main.py nehalem --look lamp   # or --look bold, --look lamp-bold
 
 Rationale and layer notes: output/LAYERS.md. Set BLENDER if Blender is not in the
 default macOS place.
@@ -72,6 +72,14 @@ LOOKS = {
     'lamp': {'kind': 'lamp', 'at': (-0.15, -0.10, 1.6), 'color': (1.0, 0.80, 0.58),
              'radius': 0.03, 'cone': 120, 'room': 0.18, 'room_color': (0.6, 0.75, 1.0),
              'white': 99, 'files': ('lamp', 'lamp-shade')},
+    # The lamp look with more relief: higher terrain and the full gain on lit slopes.
+    # The lamp is higher and farther out, so its light is more level across the sheet,
+    # and it is warmer. white 90: the paper nearest to the lamp goes a little past
+    # white.
+    'lamp-bold': {'kind': 'lamp', 'at': (-0.30, -0.20, 2.2), 'color': (1.0, 0.76, 0.50),
+                  'radius': 0.03, 'cone': 120, 'room': 0.16, 'room_color': (0.6, 0.75, 1.0),
+                  'exaggeration': 3.0, 'highlight': 1.0, 'white': 90,
+                  'files': ('lamp-bold', 'lamp-bold-shade')},
 }
 PREVIEW = 1600       # height in pixels of the PNG that git tracks
 

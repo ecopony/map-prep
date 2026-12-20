@@ -2,7 +2,7 @@
 
 **Map**: Nehalem Quadrangle, 1985, with Blender relief (brief: `mapmaking/projects/vintage-topo-nehalem/brief.md`). No ArcGIS Pro project; RustGIS is the finishing tool if a finish is wanted.
 **Script**: `main.py` and `scene.py` (branch `vintage-topo-blender`, 2026-12-18; bold look on branch `vintage-topo-bold-relief`, 2026-12-20)
-**Overview**: A scanned USGS sheet gets modern terrain. Blender (Cycles) renders light only on a white model of the whole sheet: flat paper at zero, the terrain inside the neatline at 2 times its true height, an orthographic camera straight down. The script multiplies that light onto the scan. There are 3 looks, and each is a full alternative, not a layer of the other. Sun (`uv run main.py nehalem`): `nehalem-relief.tif` is the finished image and `nehalem-shade.tif` is its light as a separate layer for a Multiply blend. Lamp (`uv run main.py nehalem --look lamp`): `nehalem-lamp.tif` and `nehalem-lamp-shade.tif`, the sheet as if a warm table lamp shines on it. Bold (`uv run main.py nehalem --look bold`): `nehalem-bold.tif` and `nehalem-bold-shade.tif`, the sun look with stronger relief and a warm sun. This project replaces the method of the 2024 map in `archive/vintage-topo` (ArcGIS Pro hillshade stack and Sky Model shadows); the archive stays as the record of that version.
+**Overview**: A scanned USGS sheet gets modern terrain. Blender (Cycles) renders light only on a white model of the whole sheet: flat paper at zero, the terrain inside the neatline at 2 times its true height, an orthographic camera straight down. The script multiplies that light onto the scan. There are 4 looks, and each is a full alternative, not a layer of the other. Sun (`uv run main.py nehalem`): `nehalem-relief.tif` is the finished image and `nehalem-shade.tif` is its light as a separate layer for a Multiply blend. Lamp (`uv run main.py nehalem --look lamp`): `nehalem-lamp.tif` and `nehalem-lamp-shade.tif`, the sheet as if a warm table lamp shines on it. Bold (`uv run main.py nehalem --look bold`): `nehalem-bold.tif` and `nehalem-bold-shade.tif`, the sun look with stronger relief and a warm sun. Lamp bold (`uv run main.py nehalem --look lamp-bold`): `nehalem-lamp-bold.tif` and `nehalem-lamp-bold-shade.tif`, the lamp look with stronger relief and a warmer, more level light. This project replaces the method of the 2024 map in `archive/vintage-topo` (ArcGIS Pro hillshade stack and Sky Model shadows); the archive stays as the record of that version.
 
 Sources, both USGS and public domain, are downloaded to `input/` (not in git) with `uv run main.py fetch nehalem`:
 - Scan: USGS Historical Topographic Map Collection, Nehalem OR 1985, 1:24,000, scan 280907 (`.../Maps/HistoricalTopo/GeoTIFF/OR/OR_Nehalem_280907_1985_24000_geo.tif`).
@@ -62,6 +62,24 @@ Sources, both USGS and public domain, are downloaded to `input/` (not in git) wi
 
 ## nehalem-bold.png
 - **Role**: Preview of `nehalem-bold.tif` for git and for the brief. Not a layer.
+- **Facts** *(2026-12-20)*: 1309x1600 px, RGB, 3.1 MB. No georeferencing.
+
+## nehalem-lamp-bold.tif
+- **Role**: A fourth finished map: the lamp look with stronger relief and a warmer, brighter light. An alternative to `nehalem-lamp.tif`.
+- **Source**: The same scan and DEM as `nehalem-relief.tif`.
+- **Processing**: The `lamp-bold` entry of `LOOKS` in `main.py`. Against the lamp look: terrain at 3 times its true height (2.0), `highlight` 1.0 (0.5), the lamp at 0.30 sheet widths left of the sheet, 0.20 above its top edge and 2.2 sheet widths high (0.15, 0.10, 1.6), color (1.0, 0.76, 0.50) in linear RGB (1.0, 0.80, 0.58), room 0.16 (0.18), and `white` 90 (99): the 90th percentile of the brightness on flat paper is 1.0, so the paper nearest to the lamp goes a little past white.
+- **Rationale**: Requested 2026-12-20: a warm lamp version of the sheet, after the bold look and after a trial of the 1927 Mount Hood sheet that was not wanted. Six variants were compared at a quarter of the resolution. The stronger relief values alone were not sufficient: on the lamp look the far corner gets 0.45 of the light near the lamp, and the hills in the south-east stayed dull. A lower lamp (height 1.1) made it worse, 0.31, and was rejected. A higher lamp that is farther out gives 0.64 on the far corner, and the falloff still shows that the light is a lamp. With the higher lamp the light is steeper, so the terrain went from 2.5 to 3 times to keep the shade. Values set by eye on previews; no print test.
+- **Facts** *(extracted 2026-12-20)*: same projection and grid as `nehalem-relief.tif`, 6592x8058 px @ 2.032 units, bounds (-6578.7694, -1779.1062, 6816.1746, 14594.7498), uint8, nodata=None, overviews none, deflate, 72.8 MB
+
+## nehalem-lamp-bold-shade.tif
+- **Role**: The light of the lamp bold look alone, as 3 color bands. Put it over the original scan with a Multiply blend.
+- **Source**: The same render as `nehalem-lamp-bold.tif`.
+- **Processing**: The toned light, limited to 1.0 for each band and encoded with the sRGB curve.
+- **Rationale**: The same purpose and limit as `nehalem-bold-shade.tif`: no gain above 1.0, so the bright paper near the lamp and the lit slopes are flatter than in `nehalem-lamp-bold.tif`.
+- **Facts** *(extracted 2026-12-20)*: same projection and grid as `nehalem-relief.tif`, 6592x8058 px @ 2.032 units, bounds (-6578.7694, -1779.1062, 6816.1746, 14594.7498), uint8, nodata=None, overviews none, deflate, 17.8 MB
+
+## nehalem-lamp-bold.png
+- **Role**: Preview of `nehalem-lamp-bold.tif` for git and for the brief. Not a layer.
 - **Facts** *(2026-12-20)*: 1309x1600 px, RGB, 3.1 MB. No georeferencing.
 
 ## Notes for reuse
