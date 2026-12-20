@@ -52,7 +52,7 @@ MAINLAND = ('#EAE6D7', '#E0DCCB', '#D4D0BC')
 COLORS = {
     'Ocean': '#9CBFD4', 'Ocean line': '#5C87A8', 'Depth': '#2C4656',
     'Waterline': '#6F9AB8', 'Rhumb': '#FFFFFF', 'Shadow': '#22384A',
-    'Island ink': '#3F4D35', 'Coast ink': '#8496A0', 'Oak': '#6C8853', 'Pine': '#44603D',
+    'Island ink': '#3F4D35', 'Coast ink': '#8496A0', 'Oak': '#7A9560', 'Pine': '#24402B',
     'Ink': '#2B4868', 'Title': '#2F5B88', 'Soft shadow': '#9DB9CB', 'Paper': '#F6F3E8',
     'Land name': '#8B8876', 'State': '#7F9AB5', 'Sea name': '#3F6A92',
     'Locator': '#6C95B4',
@@ -77,11 +77,11 @@ COAST_NAMES = (
     ('COLORADO PLATEAU', 27, 420, 'Land name', ((330, 318), (585, 150), (880, 92))),
     ('MOGOLLON RIM', 23, 420, 'Land name', ((392, 590), (548, 480), (742, 428))),
     ('SIERRA MADRE OCCIDENTAL', 27, 420, 'Land name', ((1690, 598), (2040, 640), (2400, 790))),
-    ('Gulf of California', 30, 200, 'Sea name', ((720, 1548), (970, 1496), (1220, 1536))),
+    ('Gulf of California', 30, 200, 'Sea name', ((770, 1442), (940, 1404), (1110, 1434))),
 )
 # State names: text, x, y. They run along the map's north-east direction.
 STATES = (('New Mexico', 905, 215), ('Texas', 1545, 78), ('Arizona', 440, 920),
-          ('Chihuahua', 1990, 630), ('Sonora', 1340, 1140), ('Sinaloa', 2280, 1160),
+          ('Chihuahua', 2301, 438), ('Sonora', 1340, 1140), ('Sinaloa', 2280, 1160),
           ('California', 120, 1452), ('Baja\nCalifornia', 432, 1498))
 LABEL_SIDE = {}  # city name -> 'left' where the default right side is taken
 
@@ -216,6 +216,14 @@ def rings(geom, steps, away=None):
     return out
 
 
+def pine_d(x, y, tall):
+    """A conifer that stands on (x, y): two tiers of boughs and a short trunk."""
+    w = 0.3 * tall
+    pts = ((0, -1), (-0.62, -0.52), (-0.3, -0.52), (-1, -0.12), (-0.16, -0.12), (-0.16, 0),
+           (0.16, 0), (0.16, -0.12), (1, -0.12), (0.3, -0.52), (0.62, -0.52))
+    return 'M' + 'L'.join(f'{x + u * w:.1f} {y + v * tall:.1f}' for u, v in pts) + 'Z'
+
+
 def trees(islands, x, y, z, pitch=6.4):
     """Path data for oak and pine symbols, scattered on the islands by height."""
     rng = np.random.default_rng(1600)
@@ -233,10 +241,9 @@ def trees(islands, x, y, z, pitch=6.4):
     oaks, pines = [], []
     for tx, ty, s, h in sorted(zip(px, py, size, high), key=lambda t: t[1]):
         if h >= 2300:
-            pines.append(f'M{tx:.1f} {ty - s:.1f}L{tx - 0.36 * s:.1f} {ty:.1f}'
-                         f'L{tx + 0.36 * s:.1f} {ty:.1f}Z')
+            pines.append(pine_d(tx, ty, 1.55 * s))
         else:
-            oaks.append(dot_d(tx, ty - 0.36 * s, 0.36 * s))
+            oaks.append(dot_d(tx, ty - 0.3 * s, 0.3 * s))
     return ''.join(oaks), ''.join(pines)
 
 
@@ -293,7 +300,7 @@ def key(d, x, y):
     oak = x + 4 * (wide + gap) + 26
     d.shape(dot_d(oak, y + 9, 5), 'Key oak', 'Oak')
     text(d, oak + 11, y + 14, 'oak woodland', 13, 'Ink')
-    d.shape(f'M{oak} {y + 23}L{oak - 5} {y + 37}L{oak + 5} {y + 37}Z', 'Key pine', 'Pine')
+    d.shape(pine_d(oak, y + 38, 15), 'Key pine', 'Pine')
     text(d, oak + 11, y + 36, 'pine and fir', 13, 'Ink')
 
 
@@ -404,8 +411,8 @@ def draw(stem):
         d.shape(path_d(sheet, 2), f'Islands above {level} m', f'Island {i}')
         below = sheet
     oaks, pines = trees(islands, x, y, z)
-    d.props(d.shape(oaks, 'Oaks', 'Oak'), opacity=85)
-    d.props(d.shape(pines, 'Pines', 'Pine'), opacity=90)
+    d.props(d.shape(oaks, 'Oaks', 'Oak'), opacity=75)
+    d.shape(pines, 'Pines', 'Pine')
     # A filled shape, not a stroke: thicker at the lower right, like a pen line.
     ink = translate(islands.buffer(1.0), 0.6, 0.8).union(islands.buffer(0.45)).difference(
         islands.buffer(-0.4))
