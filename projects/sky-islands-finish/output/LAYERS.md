@@ -1,0 +1,12 @@
+# sky-islands-finish — layer documentation
+
+**Map**: The Sky Islands
+**Script**: `main.py` (branch `sky-islands-rustgis`, 2026-12-20)
+**Overview**: A finished sheet, not map layers. The script reads the layers of [sky-islands](../../sky-islands/output/LAYERS.md) and draws the sheet again in VectorCraft as an illustrated sea chart. It uses no ArcGIS Pro or RustGIS project, so labels, symbols and layout come from `main.py`. The result is a PNG preview (tracked) and an editable `.vectorcraft` file (ignored by git; run the script to make it again). The script reads `SKY_ISLANDS_DIR`, by default `~/geospatial-resources/sky-islands/output`.
+
+## the-sky-islands-chart.png
+- **Role**: The Sky Islands in the [sea-chart style](../../../shared/styles/sea-chart.md), 34 x 22 in, twice the finished 17 x 11 in sheet.
+- **Source**: `sky-islands.gpkg`: `islands`, `other_land`, `ocean`, `states`, `border`, `cities`, `countries`; `dem_cop90_aea.tif` for the sea floor, the height tiers and the tree symbols.
+- **Processing**: Layers go from EPSG:4326 to the project Albers and then to the page: 1:2,944,000, centre 109.981°W 31.043°N, north turned 56.1° to the left, the frame of the ArcGIS Pro and RustGIS sheets. The DEM is read at its 720 m overview onto a 2 pt page grid (kept in `cache/`), smoothed, and cut into levels with contourpy: sea floor above 350, 700, 1,000 and 1,300 m; islands above 2,000, 2,400 and 2,800 m; mainland above 2,100 and 2,600 m. Island and mainland outlines are the exact polygons of the geopackage, simplified to 0.2–0.3 pt.
+- **Rationale**: Made 2026-12-20 after the RustGIS version, to give the sheet an illustrated finish that suits its idea. A review of the sheet found that the cream mainlands outweighed the islands, the islands had no sign of forest or height, the raster sea read as clouds, and the Gulf of California looked like the fictional sea. So the islands get tiers, trees, an inked shore and the strongest shadow; the mainland is quiet; the sea floor is stepped; the Gulf is darker and named. Island names stay off the sheet (brief, 2026-09-20). The sea floor and tiers are generalized for looks: do not measure from them. The tree symbols are decoration, set by height (pine above 2,300 m), not by mapped vegetation. "Gulf of California" and the key are new text; the caption and credits are those of the finished sheet.
+- **Facts** *(measured 2026-12-20; `extract_facts.py` doesn't read PNGs)*: 5100x3300 px @ 150 ppi, RGB, about 15 MB. The paper texture is made for 150 ppi.

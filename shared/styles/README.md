@@ -5,4 +5,5 @@ ArcGIS Pro symbology and VectorCraft finish recipes, in words, so a treatment fr
 - [Cut paper](cut-paper.md) — VectorCraft finish: flat nested bands with small shadows, halftone coast dots
 - [Illustrated](illustrated.md) — VectorCraft finish: cut paper plus inked coast, lettering, plants and paper texture
 - [Relief](relief.md) — VectorCraft finish: the illustrated sheet with the bands as a tilted 3D model rendered in Blender
+- [Sea chart](sea-chart.md) — VectorCraft finish: stepped sea floor, waterlines, tiered islands with tree symbols, rhumb lines, chart lettering
 - [Treecover subtle](treecover-subtle.md) — saved Pro style of the same name, 85% transparent, above hillshade

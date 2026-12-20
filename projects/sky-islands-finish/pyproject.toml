@@ -1,0 +1,19 @@
+[project]
+name = "sky-islands-finish"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "contourpy",
+    "geopandas",
+    "mapprep",
+    "numpy",
+    "pillow",
+    "pyproj",
+    "python-dotenv",
+    "rasterio",
+    "scipy",
+    "shapely>=2.1",
+]
+
+[tool.uv.sources]
+mapprep = { workspace = true }

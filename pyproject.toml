@@ -11,6 +11,7 @@ members = [
     "projects/hillshade",
     "projects/rainfall",
     "projects/sky-islands",
+    "projects/sky-islands-finish",
     "projects/vintage-topo",
     "projects/west-water-finish",
 ]
