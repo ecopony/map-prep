@@ -21,54 +21,55 @@ def box(x0, y0, x1, y1):
 
 
 def dam(d, x, y, size):
-    """An arch dam in a canyon, seen from downstream and a little above, with its lake.
+    """An arch dam between two cliffs, seen from downstream and a little above.
 
-    Sand for rock and concrete, marsh green for water, see-through as the plants are.
+    A tall wall that gets narrow to its foot. Curved lines along the face show that it
+    bows away. Sand for rock and concrete, marsh green for water, see-through as the
+    plants are.
     """
     s = size / 200
     p = lambda u, v: (x + u * s, y - v * s)          # u to the right, v up
     t = np.linspace(-1, 1, 25)
-    arc = lambda half, base, rise: [p(half * k, base + rise * (1 - k * k)) for k in t]
-    top, under = arc(64, 86, 13), arc(62, 80, 13)    # the middle is farther away, so higher
-    foot = arc(25, 15, 4)
-    road = poly(top + under[::-1])
-    face = poly(under + foot[::-1])
-    shade = face.intersection(box(*p(-70, 0), *p(-4, 100)))
-    lake = poly([p(-64, 86), p(-78, 104), p(-68, 124), p(68, 124), p(80, 104), p(64, 86)]
-                + top[::-1][1:-1])
-    shore = poly([p(-68, 124), p(-44, 134), p(-20, 128), p(8, 137), p(40, 129), p(68, 124)])
-    left = poly([p(-104, 0), p(-104, 120), p(-90, 132), p(-78, 104), p(-64, 86), p(-25, 15),
-                 p(-20, 0)])
-    right = poly([p(104, 0), p(104, 112), p(92, 126), p(80, 104), p(64, 86), p(25, 15),
-                  p(20, 0)])
-    river = poly([p(-20, 0), p(-9, 16), p(9, 16), p(20, 0)])
-    house = shapely.union_all([poly([p(-27, 16), p(-27, 27), p(-10, 27), p(-10, 16)]),
-                               poly([p(27, 16), p(27, 27), p(10, 27), p(10, 16)])])
-    spots = [(u, 86 + 13 * (1 - (u / 64) ** 2) + 3) for u in (-40, -21, 21, 40)]
-    towers = shapely.union_all([box(*p(u - 3.2, v), *p(u + 3.2, v + 17)) for u, v in spots] +
-                               [box(*p(u - 4.6, v + 17), *p(u + 4.6, v + 20)) for u, v in spots])
-    ribs = shapely.MultiLineString(
-        [[p(62 * k, 80 + 13 * (1 - k * k) - 3), p(25 * k, 15 + 4 * (1 - k * k) + 13)]
-         for k in np.linspace(-0.84, 0.84, 11)])
-    strata = shapely.MultiLineString(
-        [[p(-104, v), p(-31 - (v - 15) * 0.55, v - 3)] for v in (24, 46, 68, 92, 112)] +
-        [[p(104, v), p(31 + (v - 15) * 0.55, v - 2)] for v in (32, 54, 78, 100)])
-    ripples = shapely.MultiLineString([[p(-58, 116), p(-30, 116)], [p(14, 118), p(50, 118)],
-                                       [p(-10, 110), p(8, 110)]])
+    arc = lambda half, base, rise, ks=t: [p(half * k, base + rise * (1 - k * k)) for k in ks]
+    # The face, from its top (f = 0) to its foot (f = 1): half width, height, bow.
+    at = lambda f: (48 - 33 * f ** 0.85, 96 - 76 * f, 17 - 11 * f)
+    top = arc(50, 101, 17)
+    face = poly(arc(*at(0)) + arc(*at(1))[::-1])
+    road = poly(top + arc(*at(0))[::-1])
+    fs = np.linspace(0, 1, 12)
+    edge = lambda k: [p(at(f)[0] * k, at(f)[1] + at(f)[2] * (1 - k * k)) for f in fs]
+    shade = face.intersection(poly([p(-70, 130)] + edge(-0.25) + [p(-70, 0)]))
+    lifts = shapely.MultiLineString([arc(*at(f), ks=np.linspace(-0.93, 0.93, 21))
+                                     for f in (0.16, 0.33, 0.5, 0.67, 0.84)])
+    left = poly([p(-128, 0), p(-121, 30), p(-110, 36), p(-106, 66), p(-94, 72), p(-91, 104),
+                 p(-78, 110), p(-75, 128), p(-60, 126), p(-56, 106), p(-50, 101)]
+                + edge(-1) + [p(-19, 0)])
+    right = poly([p(126, 0), p(120, 26), p(108, 34), p(104, 58), p(95, 66), p(92, 94),
+                  p(80, 102), p(77, 121), p(62, 119), p(57, 105), p(50, 101)]
+                 + edge(1) + [p(19, 0)])
+    lake = poly([p(-50, 101), p(-56, 106), p(-60, 126), p(-52, 132), p(54, 132), p(62, 119),
+                 p(57, 105), p(50, 101)] + top[::-1][1:-1])
+    mesas = poly([p(-52, 132), p(-44, 140), p(-20, 140), p(-14, 135), p(10, 135), p(16, 143),
+                  p(40, 143), p(46, 136), p(54, 132)])
+    spots = [(u, 101 + 17 * (1 - (u / 50) ** 2) + 2.5) for u in (-31, -17, 17, 31)]
+    towers = shapely.union_all([box(*p(u - 2.6, v), *p(u + 2.6, v + 13)) for u, v in spots])
+    river = poly([p(-19, 0)] + arc(*at(1)) + [p(19, 0)])
+    ledges = shapely.MultiLineString(
+        [[p(-110, 36), p(-64, 30)], [p(-94, 72), p(-58, 66)], [p(-78, 110), p(-60, 104)],
+         [p(108, 34), p(60, 28)], [p(95, 66), p(52, 60)], [p(80, 102), p(60, 97)]])
 
-    d.multiply(d.shape(path_d(shore, 0), 'Dam far shore', 'Desert'), 50)
-    d.multiply(d.shape(path_d(lake, 0), 'Dam lake', 'Marsh'), 62)
-    line(d, ripples, 'Dam lake ripples', 'Marsh dark', 1.1 * s + 0.4, 70)
-    d.multiply(d.shape(path_d(towers, 0), 'Dam intake towers', 'Desert dark'), 75)
+    # Quiet: pale fills, few thin lines. The dam must not pull the eye from the rings.
+    d.multiply(d.shape(path_d(mesas, 0), 'Dam far shore', 'Desert'), 35)
+    d.multiply(d.shape(path_d(lake, 0), 'Dam lake', 'Marsh'), 48)
+    d.multiply(d.shape(path_d(towers, 0), 'Dam intake towers', 'Desert dark'), 50)
     for name, wall in (('left', left), ('right', right)):
-        d.multiply(d.shape(path_d(wall, 0), f'Dam canyon wall, {name}', 'Desert dark'), 62)
-    line(d, strata, 'Dam canyon strata', 'Desert dark', 1.2 * s + 0.4, 60)
-    d.multiply(d.shape(path_d(face, 0), 'Dam face', 'Desert'), 62)
-    d.multiply(d.shape(path_d(shade, 0), 'Dam face shade', 'Desert'), 50)
-    line(d, ribs, 'Dam face joints', 'Desert dark', 0.9 * s + 0.3, 60)
-    d.multiply(d.shape(path_d(road, 0), 'Dam crest', 'Desert dark'), 80)
-    d.multiply(d.shape(path_d(house, 0), 'Dam power houses', 'Desert dark'), 75)
-    d.multiply(d.shape(path_d(river, 0), 'Dam river', 'Marsh'), 62)
+        d.multiply(d.shape(path_d(wall, 0), f'Dam cliff, {name}', 'Desert'), 58)
+    line(d, ledges, 'Dam cliff ledges', 'Desert dark', 0.8 * s + 0.3, 45)
+    d.multiply(d.shape(path_d(face, 0), 'Dam face', 'Desert'), 22)
+    d.multiply(d.shape(path_d(shade, 0), 'Dam face shade', 'Desert'), 30)
+    line(d, lifts, 'Dam face lines', 'Desert dark', 0.7 * s + 0.3, 40)
+    d.multiply(d.shape(path_d(road, 0), 'Dam crest', 'Desert dark'), 55)
+    d.multiply(d.shape(path_d(river, 0), 'Dam river', 'Marsh'), 48)
 
 
 FAR = 122          # the horizon of the river drawing, in units above its base
@@ -107,7 +108,7 @@ def river(d, x, y, size):
 
 # Sheet "ornament" value: what to draw, as (function, x, y, size).
 # They stand on the bottom edge of the sheet, where the plants of the Act I sheets are.
-ORNAMENTS = {'dam': (dam, 662, H + 2, 264), 'river': (river, 668, H + 2, 292)}
+ORNAMENTS = {'dam': (dam, 655, H + 2, 250), 'river': (river, 668, H + 2, 292)}
 
 
 def draw(d, name):
