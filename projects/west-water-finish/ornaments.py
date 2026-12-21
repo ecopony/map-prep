@@ -51,12 +51,14 @@ def dam(d, x, y, size):
         [[p(-110, 36), p(-64, 30)], [p(-94, 72), p(-58, 66)], [p(-78, 110), p(-60, 104)],
          [p(108, 34), p(60, 28)], [p(95, 66), p(52, 60)], [p(80, 102), p(60, 97)]])
 
-    line(d, cliffs, 'Dam cliffs', 'Desert dark', 0.9 * s + 0.3, 55)
-    line(d, ledges, 'Dam cliff ledges', 'Desert dark', 0.6 * s + 0.3, 35)
-    d.multiply(d.shape(path_d(face, 0), 'Dam face', 'Desert'), 30)
-    d.multiply(d.shape(path_d(shade, 0), 'Dam face shade', 'Desert'), 22)
-    line(d, lifts, 'Dam face lines', 'Desert dark', 0.6 * s + 0.3, 35)
-    d.multiply(d.shape(path_d(road, 0), 'Dam crest', 'Desert dark'), 45)
+    for i, wall in enumerate(cliffs.geoms, 1):
+        d.multiply(d.shape(path_d(poly(wall.coords), 0), f'Dam cliff {i}', 'Desert'), 24)
+    line(d, cliffs, 'Dam cliffs', 'Desert dark', 1.0 * s + 0.3, 65)
+    line(d, ledges, 'Dam cliff ledges', 'Desert dark', 0.7 * s + 0.3, 45)
+    d.multiply(d.shape(path_d(face, 0), 'Dam face', 'Desert'), 42)
+    d.multiply(d.shape(path_d(shade, 0), 'Dam face shade', 'Desert'), 30)
+    line(d, lifts, 'Dam face lines', 'Desert dark', 0.7 * s + 0.3, 45)
+    d.multiply(d.shape(path_d(road, 0), 'Dam crest', 'Desert dark'), 58)
 
 
 FAR = 122          # the horizon of the river drawing, in units above its base
