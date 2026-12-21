@@ -1,12 +1,10 @@
 """The Fruit of Pac-Man, drawn again in VectorCraft as an arcade maze.
 
-    uv run main.py [maze | pellets ...]
+    uv run main.py
 
-maze: one fruit on the state with the most land in that crop, as on the 2024 map.
-pellets: the same, plus colored pellets that count hectares in Florida and Washington.
+One fruit is on the state with the most land in that crop, as on the 2024 map.
 Overwrites the files in output/, so save hand edits under another name.
 """
-import argparse
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +22,25 @@ TOLERANCE = 45_000   # metres; high, to make the states angular
 MIN_PART = 6e9       # square metres; drops islands
 GAP = 7              # points from a border to the wall on each side of it
 PITCH = 11.5         # points between track pellets
-HECTARES = 5000      # per colored pellet; Florida has no room for 2,000
+
+# Border points moved by hand, in page points: (from, to). A shared point moves in every
+# state that has it. `to` None deletes the point. They depend on TOLERANCE, MARGIN and TOP.
+NUDGES = (
+    # Oklahoma panhandle: taller, or its walls close and Texas gets a double track.
+    ((628, 654), (627, 668)), ((704, 659), (703, 673)),
+    # Upper Peninsula: a wider east end, and a lane between it and Minnesota.
+    ((946, 286), (936, 286)), ((919, 320), None), ((1042, 337), (1040, 345)),
+    ((1010, 353), (1012, 358)), ((1076, 338), (1072, 342)), ((1051, 315), (1052, 312)),
+    ((1059, 346), (1062, 356)), ((1090, 356), (1092, 364)),
+    # Maryland and Delaware: one block each, without the panhandle and the bay.
+    ((1213, 538), None), ((1242, 517), None), ((1240, 525), None), ((1211, 521), (1246, 514.5)),
+    ((1255, 526), (1246, 514.5)), ((1292, 523), None), ((1294, 556), None),
+    ((1275, 537), (1262, 545)), ((1271, 554), None), ((1310, 560), (1300, 563)), ((1300, 564), (1300, 563)),
+    ((1300, 504), (1296, 505)), ((1310, 544), (1300, 546)), ((1327, 540), (1334, 548)),
+    ((1314, 522), (1328, 526)), ((1329, 522), (1328, 526)),
+    ((1308, 510), (1308, 499)), ((1305, 506), None),
+    ((1214, 558), None),
+)
 
 COLORS = {'Black': '#02030A', 'Wall': '#4C7DFF', 'Glow': '#1238FF', 'Pellet': '#FFD9A0',
           'Yellow': '#FFE600', 'Text': '#8FB0FF', 'Red': '#FF2B2B', 'Dark red': '#B80F1E',
@@ -32,6 +48,7 @@ COLORS = {'Black': '#02030A', 'Wall': '#4C7DFF', 'Glow': '#1238FF', 'Pellet': '#
           'Orange': '#FFA62B', 'Dark orange': '#D9731A', 'Stem': '#B8743A'}
 
 # Hectares in 2023, copied from the 2024 map: the raster is not on this machine.
+# output/LAYERS.md compares them with the USDA surveys.
 CROPS = {
     'Apples': ('Red', (('Washington', 120_726), ('Michigan', 26_013), ('New York', 15_769))),
     'Oranges': ('Orange', (('Florida', 258_426), ('California', 5_194), ('Texas', 295))),
@@ -39,10 +56,25 @@ CROPS = {
     'Strawberries': ('Red', (('California', 4_782), ('Florida', 2_920), ('Oregon', 191))),
     'Melons': ('Green', (('California', 1_294), ('Arizona', 21), ('Texas', 18))),
 }
+HEADINGS = {'Melons': 'Honeydew'}  # class 213 is honeydew only
 # Where each fruit sits: longitude, latitude.
 PLACES = {'Apples': (-120.3, 47.4), 'Oranges': (-81.35, 27.75), 'Cherries': (-84.9, 43.6),
           'Strawberries': (-119.2, 35.9), 'Melons': (-121.0, 38.3)}
-COUNTED = ('Apples', 'Oranges')
+
+
+def nudge(geom):
+    """Apply NUDGES to one state."""
+    def ring(line):
+        out = []
+        for p in shapely.get_coordinates(line)[:-1]:
+            for old, new in NUDGES:
+                if np.hypot(*(p - old)) < 1:
+                    p = new
+                    break
+            if p is not None:
+                out.append(p)
+        return out
+    return MultiPolygon([shapely.Polygon(ring(p.exterior)) for p in polygons(geom)])
 
 
 def geometry():
@@ -54,7 +86,7 @@ def geometry():
              max(polygons(g), key=lambda p: p.area) for g in states.geometry]
     simple = shapely.make_valid(shapely.coverage_simplify(np.array(whole), TOLERANCE))
     to_page = page_transform(shapely.total_bounds(simple), W, MARGIN, TOP)
-    page = {n: MultiPolygon(polygons(shapely.transform(g, to_page), 20))
+    page = {n: MultiPolygon(polygons(shapely.make_valid(nudge(shapely.transform(g, to_page))), 20))
             for n, g in zip(states.index, simple)}
     cells = {}
     for name, g in page.items():
@@ -95,20 +127,6 @@ def track(page, cells, outer):
     return kept
 
 
-def count_pellets(cell, center, hectares, pitch=7.4, clear=27):
-    """Pellets nearest the fruit first, on a grid. One per HECTARES."""
-    n = round(hectares / HECTARES)
-    x0, y0, x1, y1 = cell.bounds
-    xs = np.r_[np.arange(center[0], x0, -pitch), np.arange(center[0] + pitch, x1, pitch)]
-    ys = np.r_[np.arange(center[1], y0, -pitch), np.arange(center[1] + pitch, y1, pitch)]
-    xy = np.stack(np.meshgrid(xs, ys), -1).reshape(-1, 2)
-    room = cell.buffer(-5).difference(shapely.Point(center).buffer(clear))
-    xy = xy[shapely.contains_xy(room, xy)]
-    if len(xy) < n:
-        raise SystemExit(f'Room for {len(xy)} pellets, but {n} are needed.')
-    return xy[np.argsort(np.hypot(*(xy - center).T), kind='stable')[:n]]
-
-
 def dots(xy, r):
     return ''.join(dot_d(x, y, r) for x, y in xy)
 
@@ -121,7 +139,7 @@ def glow(d, ref, *layers):
                       'color': COLORS['Glow']})
 
 
-def draw(version, stem):
+def draw(stem):
     page, cells, land, fruit = geometry()
     # Out and back again closes notches where the wall would cross itself, as at Lake Superior.
     outer = land.buffer(GAP + 3 + 14, join_style='mitre', mitre_limit=2).buffer(
@@ -145,12 +163,6 @@ def draw(version, stem):
 
     d.layer('Pellets')
     d.shape(dots(track(page, cells, outer), 1.75), 'Track pellets', 'Pellet')
-    if version == 'pellets':
-        for crop in COUNTED:
-            color, ((state, hectares), *_) = CROPS[crop]
-            xy = count_pellets(cells[state], fruit[crop], hectares)
-            print(f'  {state}: {len(xy)} pellets for {hectares:,} ha')
-            d.shape(dots(xy, 2.4), f'{state} {crop.lower()}', color)
 
     d.layer('Fruit')
     for crop, (x, y) in fruit.items():
@@ -168,15 +180,13 @@ def draw(version, stem):
         x = left + i * step
         for c, g in sprite(crop, x + 14, 1072, 2.3):
             d.shape(path_d(g, 0), f'{crop} key {c.lower()}', c)
-        d.shape(path_d(text(crop.upper(), x + 36, 1064, 2.5), 0), f'{crop} heading', color)
+        d.shape(path_d(text(HEADINGS.get(crop, crop).upper(), x + 36, 1064, 2.5), 0), f'{crop} heading', color)
         for j, (state, hectares) in enumerate(rows):
             y = 1098 + 22 * j
             d.shape(path_d(text(state.upper(), x, y, 2), 0), f'{crop} {state}', 'Text')
             d.shape(path_d(text(f'{hectares:,}', x + 250, y, 2, 'right'), 0),
                     f'{crop} {state} hectares', 'White')
-    note = 'HECTARES IN 2023'
-    if version == 'pellets':
-        note += f'.  DRAFT - ONE COLORED PELLET IS {HECTARES:,} HECTARES, IN WASHINGTON AND FLORIDA ONLY'
+    note = 'HECTARES IN 2023, FROM SATELLITE CROP MAPS.  FARM SURVEY TOTALS DIFFER.'
     d.shape(path_d(text(note, W / 2, 1170, 1.6, 'center'), 0), 'Note', 'Yellow')
     d.label(W / 2, 1200, 'Crops: USDA Cropland Data Layer 2023. Boundaries: Natural Earth. '
             'Map by Edward Copony. An homage to the classic game, not affiliated with or '
@@ -190,13 +200,4 @@ def draw(version, stem):
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser()
-    ap.add_argument('versions', nargs='*', metavar='version', help='maze, pellets')
-    args = ap.parse_args()
-    versions = args.versions or ['maze', 'pellets']
-    if unknown := set(versions) - {'maze', 'pellets'}:
-        ap.error(f"unknown version: {', '.join(sorted(unknown))}")
-    out = Path(__file__).resolve().parent / 'output'
-    for version in versions:
-        print(version)
-        draw(version, out / f'arcade-fruit-{version}')
+    draw(Path(__file__).resolve().parent / 'output/arcade-fruit')
