@@ -13,6 +13,7 @@ supported-markers = [
 [manifest]
 members = [
     "ambient-occlusion",
+    "arcade-fruit",
     "carson-rem",
     "carson-rem-3d",
     "conferences",
@@ -54,6 +55,25 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "mapprep", editable = "packages/mapprep" }]
+
+[[package]]
+name = "arcade-fruit"
+version = "0.1.0"
+source = { virtual = "projects/arcade-fruit" }
+dependencies = [
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "mapprep", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "shapely", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "geopandas" },
+    { name = "mapprep", editable = "packages/mapprep" },
+    { name = "numpy" },
+    { name = "shapely", specifier = ">=2.1" },
+]
 
 [[package]]
 name = "attrs"
