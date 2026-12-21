@@ -7,6 +7,7 @@ Maintained by the `make-layer` skill (`.claude/skills/make-layer/`). Entries bef
 ## Documented projects
 
 - [ambient-occlusion](projects/ambient-occlusion/output/LAYERS.md) — Ambient-occlusion-style relief components per area (multi-scale blurred DEMs, their hillshades and slopes, and a slope-hillshade); all declared outputs currently absent locally
+- [arcade-fruit](projects/arcade-fruit/output/LAYERS.md) — The Fruit of Pac-Man drawn again in VectorCraft as an arcade maze: a sheet with the top state per fruit crop, and a test with pellets that count hectares; draft PNG previews, no map layers
 - [ca-poverty](projects/ca-poverty/output/LAYERS.md) — California county poverty-rate choropleth (2022 ACS) comparing the Far North region with the rest of the state; notebook computes the statistics, outputs are final PNG exports only
 - [ca-suicides](projects/ca-suicides/output/LAYERS.md) — California county polygons (with CDPH-matching dissolved county groups) for a choropleth of 2018–2020 suicide rates by county
 - [carson-rem](projects/carson-rem/output/LAYERS.md) — Carson River relative elevation model: RiverREM detrends a merged DEM along the OSM river centerline, plus Natural Earth US states/countries reference layers in carson-rem.gpkg
