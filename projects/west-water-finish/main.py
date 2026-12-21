@@ -1,7 +1,7 @@
 """Finish the Water in the West maps in VectorCraft.
 
     uv run main.py [--style cut-paper | illustrated | relief]
-                   [water-balance | rainfall | cadillac | rivers | reservoirs | reservoirs-owner ...]
+                   [water-balance | rainfall | cadillac | rivers | reservoirs | reservoirs-owner | rivers-ornament | reservoirs-ornament ...]
 
 With no arguments it draws every map in every style that has it (relief: water-balance
 only, and it needs Blender). Reads rainfall.gpkg, made by projects/rainfall, and for the
@@ -23,7 +23,9 @@ STYLES = {'cut-paper': cut_paper.draw, 'illustrated': illustrated.draw, 'relief'
 ONLY = {'relief': relief.ONLY}  # styles that do not have every map
 # Sheets with their own drawing code, by style.
 OWN = {'rivers': rivers.DRAW, 'reservoirs': reservoirs.DRAW,
-       'reservoirs-owner': reservoirs.DRAW}
+       'reservoirs-owner': reservoirs.DRAW,
+       'rivers-ornament': {'illustrated': rivers.DRAW['illustrated']},
+       'reservoirs-ornament': reservoirs.DRAW}
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()

@@ -162,6 +162,10 @@ MAPS = {
     },
 }
 
+# Test versions with a spot drawing (ornaments.py), to compare with the plain sheets.
+MAPS["rivers-ornament"] = {**MAPS["rivers"], "ornament": "river"}
+MAPS["reservoirs-ornament"] = {**MAPS["reservoirs"], "ornament": "dam"}
+
 
 def context(to_page, name, frame):
     """Foreign land or lakes on the page, cut to the frame."""

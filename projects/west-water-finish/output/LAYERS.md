@@ -44,3 +44,11 @@
 - **Source**, **Processing**: As `reservoirs-illustrated.png`, with `"by": "owner"`: a ring is blue if it comes from the layer `reservoirs`.
 - **Rationale**: Made 2026-12-20. See `reservoirs-illustrated.png`. Its third note has the number "a quarter of the water on this map": 106.5 of 394.7 million acre-feet in Mead, Powell, Oahe, Sakakawea and Fort Peck.
 - **Facts**: 3300 x 2550 px PNG, 150 ppi; `.vectorcraft` file next to it.
+
+## rivers-ornament-illustrated.png, reservoirs-ornament-illustrated.png
+- **Role**: Test versions of the rivers and reservoirs sheets with a spot drawing at the bottom edge, over Mexico, to compare with the plain sheets. Not the sheets of maps 4 and 5 until the user chooses them.
+- **Source**: As `rivers-illustrated.png` and `reservoirs-illustrated.png`.
+- **Processing**: `ornaments.py`, selected by `"ornament"` in `sheets.py`. Rivers: a river that bends away to a horizon with low hills. Reservoirs: an arch dam in a canyon, seen from downstream, with intake towers and its reservoir behind it. Flat shapes in two sand tones and one water tone, as the plants have, on the layer "Illustrations" below the land. They stand on the bottom edge of the sheet between the notes and the key, where the plants of the Act I sheets are.
+- **Rationale**: Made 2026-12-20. The Act I sheets have plants; these two had none (the user removed the plants from the rivers sheet). The user asked for "an illustrated dam over mexico" and for the rivers sheet "a curving river receeding into the distance", "contained like the plants, maybe a curved hoover type look", then "fewer colors, down lower, where the plants were". A sternwheel steamboat in the Gulf was drawn first for the rivers sheet and dropped for the river. The dam has no name on it: it is a symbol, not Hoover Dam.
+- **Facts**: 3300 x 2550 px PNG, 150 ppi; `.vectorcraft` files next to them.
+

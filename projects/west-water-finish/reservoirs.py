@@ -16,6 +16,7 @@ import shapely
 from shapely.affinity import translate
 
 import illustrated
+import ornaments
 from mapprep.vectorcraft import Drawing, line_d, paper_texture, path_d
 from rivers import RIVERS, base, hillshade
 from sheets import CRS, H, KEY_X, MAPS, W, draw_meridian, geometry, state_lines
@@ -145,6 +146,8 @@ def illustrated_sheet(slug, stem):
                 {**illustrated.COLORS, 'Land': '#EFE2C6', 'State': '#FFFAEE',
                  'River': '#7FA3B5', 'Water': '#1B5A80', 'Grey': '#6A655C'})
     base(d, geo, reach=34)
+    if sheet.get('ornament'):
+        ornaments.draw(d, sheet['ornament'])
 
     with tempfile.TemporaryDirectory() as folder:
         d.layer('Land')
