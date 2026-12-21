@@ -224,7 +224,12 @@ def illustrated_sheet(slug, stem):
                 {**illustrated.COLORS, 'Land': '#EFE2C6', 'State': '#FFFAEE',
                  'River': '#1B5A80', 'River name': '#123F5C'})
     base(d, geo, reach=34)
-    draw_rivers(d, water['far'], 'Rivers in Canada and Mexico', 'River', 50)
+    far = water['far']
+    if sheet.get('ornament'):
+        # A map river that goes through the drawing makes the drawing look like data.
+        clear = ornaments.footprint(sheet['ornament'])
+        far = (far[0].difference(clear), {w: g.difference(clear) for w, g in far[1].items()})
+    draw_rivers(d, far, 'Rivers in Canada and Mexico', 'River', 50)
     if sheet.get('ornament'):
         ornaments.draw(d, sheet['ornament'])
 
