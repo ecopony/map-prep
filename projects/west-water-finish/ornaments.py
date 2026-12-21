@@ -21,7 +21,7 @@ def box(x0, y0, x1, y1):
 
 
 def dam(d, x, y, size):
-    """An arch dam between two cliffs, seen from downstream and a little above.
+    """An arch dam between two cliffs, seen from the river below it.
 
     Very quiet: the cliffs are an outline, the wall is one pale fill with curved lines
     that show its bow. No water. The dam must stay far below the rings and the text.
@@ -31,25 +31,26 @@ def dam(d, x, y, size):
     t = np.linspace(-1, 1, 25)
     arc = lambda half, base, rise, ks=t: [p(half * k, base + rise * (1 - k * k)) for k in ks]
     # The face, from its top (f = 0) to its foot (f = 1): half width, height, bow.
-    at = lambda f: (48 - 33 * f ** 0.85, 96 - 76 * f, 17 - 11 * f)
-    top = arc(50, 101, 17)
+    # Seen from below, the far middle of each level line is lower than its ends.
+    at = lambda f: (48 - 30 * f ** 0.85, 112 - 92 * f, -(12 - 9 * f))
+    top = arc(50, 116, -12)
     face = poly(arc(*at(0)) + arc(*at(1))[::-1])
     road = poly(top + arc(*at(0))[::-1])
     fs = np.linspace(0, 1, 12)
     edge = lambda k: [p(at(f)[0] * k, at(f)[1] + at(f)[2] * (1 - k * k)) for f in fs]
-    shade = face.intersection(poly([p(-70, 130)] + edge(-0.25) + [p(-70, 0)]))
+    shade = face.intersection(poly([p(-70, 150)] + edge(-0.25) + [p(-70, 0)]))
     lifts = shapely.MultiLineString([arc(*at(f), ks=np.linspace(-0.93, 0.93, 21))
                                      for f in (0.16, 0.33, 0.5, 0.67, 0.84)])
     cliffs = shapely.MultiLineString([
-        [p(-128, 0), p(-121, 30), p(-110, 36), p(-106, 66), p(-94, 72), p(-91, 104),
-         p(-78, 110), p(-75, 128), p(-60, 126), p(-56, 106), p(-50, 101)] + edge(-1)
+        [p(-128, 0), p(-122, 38), p(-112, 44), p(-108, 84), p(-97, 90), p(-94, 124),
+         p(-82, 130), p(-79, 146), p(-62, 143), p(-58, 122), p(-50, 116)] + edge(-1)
         + [p(-19, 0)],
-        [p(126, 0), p(120, 26), p(108, 34), p(104, 58), p(95, 66), p(92, 94),
-         p(80, 102), p(77, 121), p(62, 119), p(57, 105), p(50, 101)] + edge(1)
+        [p(126, 0), p(120, 32), p(110, 40), p(106, 76), p(96, 84), p(93, 114),
+         p(82, 122), p(79, 138), p(63, 135), p(58, 121), p(50, 116)] + edge(1)
         + [p(19, 0)]])
     ledges = shapely.MultiLineString(
-        [[p(-110, 36), p(-64, 30)], [p(-94, 72), p(-58, 66)], [p(-78, 110), p(-60, 104)],
-         [p(108, 34), p(60, 28)], [p(95, 66), p(52, 60)], [p(80, 102), p(60, 97)]])
+        [[p(-112, 44), p(-66, 38)], [p(-97, 90), p(-60, 84)], [p(-82, 130), p(-62, 125)],
+         [p(110, 40), p(62, 34)], [p(96, 84), p(56, 78)], [p(82, 122), p(62, 118)]])
 
     for i, wall in enumerate(cliffs.geoms, 1):
         d.multiply(d.shape(path_d(poly(wall.coords), 0), f'Dam cliff {i}', 'Desert'), 24)
