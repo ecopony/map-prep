@@ -162,9 +162,9 @@ MAPS = {
     },
 }
 
-# Test versions with a spot drawing (ornaments.py), to compare with the plain sheets.
-MAPS["rivers-ornament"] = {**MAPS["rivers"], "ornament": "river"}
-MAPS["reservoirs-ornament"] = {**MAPS["reservoirs"], "ornament": "dam"}
+# The spot drawing at the bottom edge (ornaments.py), where the Act I sheets have plants.
+MAPS["rivers"]["ornament"] = "river"
+MAPS["reservoirs"]["ornament"] = "dam"
 
 
 def context(to_page, name, frame):
