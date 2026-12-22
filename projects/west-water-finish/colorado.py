@@ -38,22 +38,26 @@ COLORS = {**illustrated.COLORS, 'Land': '#EFE2C6', 'Water': '#1B5A80', 'Water de
 INK = {'use': 'Use', 'storage': 'Storage', 'unexplained': 'Unexplained'}
 TONE = {'ink': 'Ink', 'soft': 'Soft ink', 'water': 'Water deep'}
 
-STATES = {'WYOMING': (-107.3, 43.35), 'UTAH': (-113.2, 39.0), 'NEVADA': (-116.6, 38.7),
-          'COLORADO': (-105.35, 38.3), 'NEW MEXICO': (-105.75, 35.45), 'ARIZONA': (-110.9, 34.2),
+STATES = {'WYOMING': (-107.3, 43.35), 'UTAH': (-113.2, 39.0), 'NEVADA': (-116.6, 39.3),
+          'COLORADO': (-105.35, 38.3), 'NEW MEXICO': (-105.68, 35.6), 'ARIZONA': (-110.9, 34.2),
           'CALIFORNIA': (-117.0, 35.6), 'MEXICO': (-111.6, 30.75)}
 # City: side of its name.
 CITIES = {'Denver': 'left', 'Salt Lake City': 'below', 'San Diego': 'right', 'Phoenix': 'right',
-          'Tucson': 'right', 'Albuquerque': 'right', 'Las Vegas': 'left', 'Mexicali': 'below'}
+          'Tucson': 'right', 'Las Vegas': 'left', 'Mexicali': 'below'}
 NOTES = (('HOW TO READ IT', ('The band is the water in the river. It gets',
                              'wider where water comes in and narrower',
-                             'where somebody takes it out.')),
-         ('TWO WAYS TO COUNT', ('Above Lees Ferry the band starts as natural',
-                                'flow, the river before any use, and most uses',
-                                'are estimates. Below it, most uses are',
-                                'measured: water taken minus water returned.',
-                                'Small differences from the gauges are part of',
-                                '“Small rivers” and “Grand Canyon springs.”')))
-PANEL = (724, 1046, 1194, 1558)            # left, top, right, bottom
+                             'where somebody takes it out.')),)
+# A close reading of the numbers, and the credits. Copernicus requires its notice word for word.
+COUNTING = ('Above Lees Ferry the band starts as natural flow and most uses are estimates.',
+            'Below it, most uses are measured: water taken minus water returned. Small',
+            'differences from the gauges are in “Small rivers” and “Grand Canyon springs.”')
+CREDIT = ('Water use (some reports are drafts), natural flow and lake storage: U.S. Bureau of',
+          'Reclamation. Gauges and 2014 flow: U.S. Geological Survey. Rivers: HydroRIVERS,',
+          'Lehner & Grill (2013), hydrosheds.org. Relief: produced using Copernicus WorldDEM-90',
+          '© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under',
+          'COPERNICUS by the European Union and ESA; all rights reserved. Base map: Natural',
+          'Earth. After Charles Joseph Minard, 1869. Map by Edward Copony.')
+PANEL = (724, 1000, 1194, 1564)            # left, top, right, bottom
 
 degrees = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
 
@@ -108,6 +112,11 @@ def draw_labels(d, labels):
         tall = len(lines) * 16 + lead
         top = y - {'center': tall / 2, 'top': 0, 'bottom': tall}[t.va]
         style = {'justify': t.ha}
+        if t.maf == 0:   # the end of the river: the number comes first, as large as the largest use
+            halo(d, x, top + 21, '0', 30, 'Ink', style='Bold', **style)
+            for i, s in enumerate(lines):
+                halo(d, x, top + 40 + 16 * i, s, size, 'Ink', style='Medium', **style)
+            continue
         for i, s in enumerate(lines):
             halo(d, x, top + 13 + 16 * i, s, size, TONE[t.tone], style='SemiBold' if big else 'Medium',
                  **style)
@@ -165,8 +174,10 @@ def draw_storage(d, x, y, wide, tall):
     """The two lakes as areas, one on the other: what paid for the difference."""
     s = pd.read_csv(LEDGER / 'output/storage.csv')
     heading(d, x, y, 'WATER IN LAKE POWELL AND LAKE MEAD')
-    d.label(x, y + 17, 'Million acre-feet on the first day of each month, 2006 to January 2026', 13)
-    base, left, right = y + 36 + tall, x + 22, x + wide - 36
+    d.label(x, y + 17, 'Use and evaporation took more than rivers brought, so the lakes fell.', 13,
+            style='Medium')
+    d.label(x, y + 34, 'Million acre-feet on the first day of each month, 2006 to January 2026', 13)
+    base, left, right = y + 50 + tall, x + 22, x + wide - 36
     px = np.linspace(left, right, len(s))
     total = (s.powell + s.mead).to_numpy()
     unit = tall / 30
@@ -198,15 +209,13 @@ def draw_panel(d):
     d.shadow(translate(g, 2.5, 3.2), 'Panel shadow', 18)
     d.shape(path_d(g), 'Panel', 'Panel')
     x, wide = x0 + 22, x1 - x0 - 44
-    draw_key(d, x, y0 + 28)
-    draw_promise(d, x, y0 + 157, wide)
-    draw_storage(d, x, y0 + 293, wide, 78)
-    credit = ('Water: U.S. Bureau of Reclamation use reports (2006–2025, draft), natural flow',
-              'and storage; U.S. Geological Survey gauges. Rivers: HydroRIVERS. Relief:',
-              'Copernicus DEM. Base map: Natural Earth. After Charles Joseph Minard, 1869.',
-              'Map by Edward Copony.')
-    for i, s in enumerate(credit):
-        d.label(x, y1 - 54 + i * 12.5, s, 10, 'Soft ink')
+    draw_key(d, x, y0 + 26)
+    draw_promise(d, x, y0 + 155, wide)
+    draw_storage(d, x, y0 + 283, wide, 68)
+    for i, s in enumerate(COUNTING):
+        d.label(x, y1 - 122 + i * 14, s, 11.5)
+    for i, s in enumerate(CREDIT):
+        d.label(x, y1 - 76 + i * 12, s, 10, 'Soft ink')
 
 
 def draw(stem):

@@ -188,7 +188,7 @@ def main():
     green = Band(branch('green', (-110.05, 38.9), meet_green, -1))
     green.grow(0, green.near((-109.6, 40.0)), r.natural_green)
     evaporate(green, (-109.75, 41.35), 1, 'evap_flaming_gorge', 'Evaporation,\nFlaming Gorge', (-108.75, 41.45), 10)
-    offtake(green, (-109.35, 40.45), -1, 'export_green', 'To the Wasatch Front\nand Cheyenne', (-111.5, 40.8), 170, ha='right', gap=(0, 9),
+    offtake(green, (-109.35, 40.45), -1, 'export_green', 'To the Great Basin\nin Utah and Cheyenne', (-111.5, 40.8), 170, ha='right', gap=(0, 9),
             va='bottom')
     offtake(green, (-109.7, 39.95), -1, 'irrigation_green', 'Farms along\nthe Green', (-111.2, 39.75), 190, ha='right', gap=(-10, 0))
     offtake(green, (-109.95, 39.45), -1, ['other_use_green', 'moved_green'], 'Towns, power and\nother use', (-111.1, 39.05), 200, ha='right', gap=(-10, 0))
@@ -199,7 +199,7 @@ def main():
     moved = [*curve(transfer_start, transfer_dir, strip[0], direction, .6), *strip[1:]]
     label(at(-108.85, 37.72), 'To the San Juan', r.moved_san_juan)
     offtake(san_juan, (-107.5, 36.85), 1, 'export_san_juan', 'To the Rio Grande', (-106.6, 36.2), -20)
-    offtake(san_juan, (-108.3, 36.75), 1, 'irrigation_san_juan', 'Farms along\nthe San Juan', (-107.65, 35.75), -60)
+    offtake(san_juan, (-108.3, 36.75), 1, 'irrigation_san_juan', 'San Juan\narea farms', (-107.65, 35.75), -60)
     offtake(san_juan, (-109.05, 37.1), 1, 'other_use_san_juan', 'Towns, power\nand other use', (-108.95, 36.05), -80, ha='center', gap=(0, -26))
     fill(ribbon(moved, -r.moved_colorado), STORED, 4, name='To the San Juan', maf=-r.moved_colorado)
 
@@ -222,7 +222,7 @@ def main():
 
     pour((-111.05, 37.1), -1, 'storage_upper', 'Drawn from storage,\nPowell and others', (-111.9, 38.0), -70,
          'center', (0, 10), 'bottom', 24)
-    evaporate(main_line, (-111.25, 37.0), 1, 'evap_powell', 'Evaporation,\nLake Powell', (-110.3, 35.95), -65,
+    evaporate(main_line, (-111.25, 37.0), 1, 'evap_powell', 'Evaporation,\nLake Powell', (-110.48, 36.06), -65,
               ha='center', gap=(0, -12), va='top', ramp=20)
 
     # Grand Canyon to Hoover Dam
@@ -261,7 +261,7 @@ def main():
     border = main_line.near((-114.8, 32.5))
     print('left in the band at the border:', round(main_line.width[border + 2], 3), 'MAF')
     fill(main_line.shape(0, border), WATER, 5, name='Colorado')
-    label(at(-115.45, 31.35), 'Below Mexico’s dam, little\nor no water is left. In 2014\na release reached the Gulf.', 0, 'center')
+    label(at(-115.28, 31.4), 'Below Mexico’s dam, little\nor no water is left. In 2014\na release reached the Gulf.', 0, 'center')
 
     for lonlat, name, item, ha in (((-109.35, 42.45), 'Green River', 'natural_green', 'left'),
                                    ((-107.6, 40.45), 'Upper Colorado and Gunnison', 'natural_colorado', 'center'),
