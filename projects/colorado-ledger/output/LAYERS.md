@@ -15,7 +15,7 @@
 - **Kinds**: `gain`, `use`, `export` (leaves the river valley by canal or tunnel; the Central Arizona Project stays inside the basin), `transfer` (between two Upper Basin rivers), `evaporation` (reservoirs only), `storage`, `delivery` (Mexico), `unexplained`, `gauge`.
 - **Rationale**: Made 2026-12-22.
   - *Period*: the brief wanted an average since 2000. 2006–2025 is the longest period for which one report series counts the two basins in the same way. The draft report for 2001–2005 was not on the server.
-  - *Storage*: the brief had no such item. Without it the ledger does not close: use was larger than the river, and the reservoirs paid the difference (0.62 MAF a year).
+  - *Storage*: the brief had no such item. Without it the ledger does not close: use and evaporation together were larger than what the rivers brought, and the reservoirs paid the difference (0.62 MAF a year).
   - *Gila*: only the water that reaches the Colorado is in the total. The use in the Gila basin is in `ledger_by_year.csv`. Much of it is groundwater, so it is not a loss from the river.
   - *Salton Sea water of Imperial* (`mitigation`) is in the Imperial row, because it uses the same canal.
 - **Checks**: The script stops if a row does not add up to its printed total, if the 12 months of a user do not make its year, if the canals of Arizona and California do not agree with the use report in each year, or if a gauge has a day without data. The user tables of 2006–2009 are pictures; the values were read by eye and are in `SCANNED`. The canal check covers them, but not Palo Verde and the Colorado River Indian Reservation, which have only the check of diversions less returns.
