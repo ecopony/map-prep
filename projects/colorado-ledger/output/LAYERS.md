@@ -48,9 +48,23 @@
 - **Rationale**: Made 2026-12-22, so that RustGIS has small layers in the projection of the page.
 - **Facts** *(measured 2026-12-22 with geopandas)*: EPSG:26912; ocean 1, states 13, mexico 3, border 1, lakes 29, rivers 6,674 (2,603 in the Colorado system), cities 9 (Los Angeles is past the edge of the page).
 
-## relief.tif
-- **Role**: Hillshade under the base map.
-- **Source**: `relief_cop90_hillshade.tif` from [rainfall](../../rainfall/output/LAYERS.md) (`$RELIEF_COP90_TIF`).
-- **Processing**: `basemap.py`. Bilinear to EPSG:26912, 300 m cells (about 245 pixels an inch on the page).
-- **Rationale**: Made 2026-12-22. The 3 km relief of the national sheets is too coarse for this scale.
-- **Facts** *(measured 2026-12-22 with rasterio)*: 5801 x 4574 cells, uint8, 1 band, 20 MB.
+## elevation.tif
+- **Role**: Elevation, from which RustGIS makes the relief of the base map.
+- **Source**: Copernicus DEM GLO-90 at 12 arc-seconds, `cop90_12arcsec.tif` (`$COP90_DIR`).
+- **Processing**: `basemap.py`. Cubic to EPSG:26912, 300 m cells (about 245 pixels an inch on the page). Bilinear leaves the grid of the source visible in a hillshade.
+- **Rationale**: Made 2026-12-22. It replaces a finished hillshade: the user wanted "a little more 'john nelson'", with a link to their article "Generating layers for ambient occlusion with Python" (2024; see [ambient-occlusion](../../ambient-occlusion/output/LAYERS.md)).
+- **Facts** *(measured 2026-12-22 with rasterio)*: 5801 x 4574 cells, float32, 1 band, 66 MB, -91 to 4,321 m.
+
+## Base map in RustGIS (not in this directory)
+- **Files**: project `~/geospatial-projects/WaterInTheWestColorado.rgis`. It reads copies in `~/geospatial-resources/water-in-the-west/output/`: `colorado_basemap.gpkg`, `colorado_elevation.tif`, `colorado_band.gpkg` (hidden guide). Copy the files again after a new run, then use `layer.reloadData`. Exports there: `colorado_basemap_rustgis.svg` and `.png`, 300 dpi.
+- **Relief**: `elevation.tif` 3 times as grey Shaded Relief, balanced, multiply, sun 315/45, `sky` 0.9, `ambient` 0.35, sun `#FFFAF0`, shadow `#989CB0`. This replaces the 12 files of the article: its windows of 10, 20 and 50 cells become a Gaussian of window / sqrt(12).
+
+| Layer | `generalize` | `zFactor` | `shadow` | Transparency |
+|---|---|---|---|---|
+| Relief detail | 0 | 4 | 0.35 | 15 |
+| Relief middle | 1,700 m | 6 | 0.2 | 15 |
+| Relief broad | 4,300 m | 8 | 0 | 20 |
+
+- **Page**: layout "Colorado base map", 431.8 x 558.8 mm portrait, one frame on the full page. The frame has the scale 2,897,510, not the 2,900,000 of `page.py`: RustGIS drew the page 0.086% too small at 2,900,000.
+- **Traps**: a six-digit color keeps a polygon partly transparent; give eight digits (`#CBDAD6FF`). RustGIS calculates the sky light in the background; export only when `view_map` gives no notice about it.
+- **Checked** *(2026-12-22)*: 8 cities in the PNG are at the positions of `page.to_points`; VectorCraft opens the SVG without warnings.

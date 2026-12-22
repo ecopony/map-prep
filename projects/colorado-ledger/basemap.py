@@ -2,8 +2,9 @@
 
     uv run basemap.py
 
-Reads Natural Earth (NATURAL_EARTH_DIR), HydroRIVERS (HYDROSHEDS_DIR) and the hillshade of
-projects/rainfall (RELIEF_COP90_TIF); writes output/basemap.gpkg and output/relief.tif.
+Reads Natural Earth (NATURAL_EARTH_DIR), HydroRIVERS (HYDROSHEDS_DIR) and the Copernicus
+elevation (COP90_DIR); writes output/basemap.gpkg and output/elevation.tif. RustGIS makes
+the relief from the elevation.
 """
 import os
 from pathlib import Path
@@ -66,11 +67,13 @@ def main():
 
     left, bottom, right, top = frame.bounds
     shape = int((top - bottom) / CELL), int((right - left) / CELL)
-    with rasterio.open(os.environ['RELIEF_COP90_TIF']) as src, rasterio.open(
-            OUT / 'relief.tif', 'w', driver='GTiff', height=shape[0], width=shape[1], count=1, dtype='uint8',
-            crs=page.CRS, transform=from_origin(left, top, CELL, CELL), compress='deflate') as dst:
-        reproject(rasterio.band(src, 1), rasterio.band(dst, 1), resampling=Resampling.bilinear)
-        print('relief', dst.shape)
+    with rasterio.open(Path(os.environ['COP90_DIR']) / 'cop90_12arcsec.tif') as src, rasterio.open(
+            OUT / 'elevation.tif', 'w', driver='GTiff', height=shape[0], width=shape[1], count=1,
+            dtype='float32', crs=page.CRS, transform=from_origin(left, top, CELL, CELL),
+            compress='deflate', predictor=3, tiled=True) as dst:
+        # Cubic: bilinear leaves the grid of the source visible in a hillshade.
+        reproject(rasterio.band(src, 1), rasterio.band(dst, 1), resampling=Resampling.cubic)
+        print('elevation', dst.shape)
 
 
 if __name__ == '__main__':
