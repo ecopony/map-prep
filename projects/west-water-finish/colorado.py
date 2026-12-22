@@ -33,7 +33,7 @@ MAF = 10_000 * 72 / page.METERS_PER_INCH   # points of width for 1 million acre-
 
 COLORS = {**illustrated.COLORS, 'Land': '#EFE2C6', 'Water': '#1B5A80', 'Water deep': '#123F5C',
           'Use': '#C0692E', 'Air': '#4C7F95', 'Storage': '#5E9DBF', 'Storage deep': '#3E7A9A', 'Unexplained': '#8D8375',
-          'Promise': '#CDB58F', 'State name': '#6F5836', 'Soft ink': '#6A5844', 'Panel': '#F4EAD3',
+          'Promise': '#CDB58F', 'State name': '#937E5C', 'Soft ink': '#6A5844', 'Panel': '#F4EAD3',
           'White': '#FFFDF6'}
 INK = {'use': 'Use', 'storage': 'Storage', 'unexplained': 'Unexplained'}
 TONE = {'ink': 'Ink', 'soft': 'Soft ink', 'water': 'Water deep'}
@@ -116,7 +116,7 @@ def draw_labels(d, labels):
 def draw_places(d):
     for name, lonlat in STATES.items():
         x, y = place(lonlat)
-        halo(d, x, y, name, 16, 'State name', style='SemiBold', justify='center', tracking=320)
+        halo(d, x, y, name, 15, 'State name', style='Medium', justify='center', tracking=320)
     cities = gpd.read_file(LEDGER / 'output/basemap.gpkg', layer='cities').set_index('name').geometry
     for name, side in CITIES.items():
         x, y = page.to_points((cities[name].x, cities[name].y))
