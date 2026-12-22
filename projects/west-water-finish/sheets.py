@@ -27,9 +27,9 @@ CREDIT = "Base map: Natural Earth. Map by Edward Copony."
 # bands: driest to wettest. key: "breaks" puts values under the gaps, "ranges"
 # puts a range under each block. light_on: classes that take light labels.
 # meridian: (weight, opacity).
-RESERVOIR_NOTE = ("Each ring is a reservoir that can hold 100,000 acre-feet\n"
-                  "or more. Its area shows how much it can hold when full,\n"
-                  "not how much water is in it today.")
+RESERVOIR_NOTE = ("Each ring is a reservoir of 100,000 acre-feet or more.\n"
+                  "Its area shows its normal storage, usually without the\n"
+                  "space kept empty for floods, not the water in it today.")
 
 MAPS = {
     "water-balance": {
