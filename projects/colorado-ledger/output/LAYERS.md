@@ -72,6 +72,7 @@
 | Relief middle | 2,400 m | 6 | 0.1 | 15 |
 | Relief broad | 6,000 m | 8 | 0 | 20 |
 
+- **State lines**: `#A08558`, width 1.6. The cream lines of the other sheets were too weak on this relief.
 - **Page**: layout "Colorado base map", 431.8 x 558.8 mm portrait, one frame on the full page. The frame has the scale 2,897,510, not the 2,900,000 of `page.py`: RustGIS drew the page 0.086% too small at 2,900,000.
 - **Traps**: a six-digit color keeps a polygon partly transparent; give eight digits (`#CBDAD6FF`). RustGIS calculates the sky light in the background; export only when `view_map` gives no notice about it.
 - **Checked** *(2026-12-22)*: 8 cities in the PNG are at the positions of `page.to_points`; VectorCraft opens the SVG without warnings.

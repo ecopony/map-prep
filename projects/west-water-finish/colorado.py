@@ -193,8 +193,8 @@ def draw_storage(d, x, y, wide, tall):
 def draw_panel(d):
     x0, y0, x1, y1 = PANEL
     g = shapely.box(*PANEL)
+    d.shadow(translate(g, 2.5, 3.2), 'Panel shadow', 18)
     d.shape(path_d(g), 'Panel', 'Panel')
-    d.stroke(path_d(g), 'Panel rule', 'Soft ink', .8)
     x, wide = x0 + 22, x1 - x0 - 44
     draw_key(d, x, y0 + 30)
     draw_promise(d, x, y0 + 156, wide)
