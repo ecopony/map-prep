@@ -16,6 +16,7 @@ members = [
     "arcade-fruit",
     "carson-rem",
     "carson-rem-3d",
+    "colorado-ledger",
     "conferences",
     "cropland",
     "forest-loss",
@@ -196,6 +197,29 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0e/93/6ce32a2749968071b5239c96c54a229f9cb666d1c2d2cead7246ef28282c/cmocean-4.0.3.tar.gz", hash = "sha256:37868399fb5f41b4eac596e69803f9bfaea49946514dfb2e7f48886854250d7c", size = 7145175, upload-time = "2024-04-06T01:05:26.398Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/86/7b/97754548e9da3d41d7334e375b2cd712e9406a3f48823a5f0a166f42d63d/cmocean-4.0.3-py3-none-any.whl", hash = "sha256:f2fc1d5e349db122ee0c9eac80bba969aa92dd2806548fce58dc8bef962f309e", size = 421873, upload-time = "2024-04-06T01:05:24.069Z" },
+]
+
+[[package]]
+name = "colorado-ledger"
+version = "0.1.0"
+source = { virtual = "projects/colorado-ledger" }
+dependencies = [
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "python-calamine", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "rasterio", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "scipy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "geopandas" },
+    { name = "pandas" },
+    { name = "python-calamine" },
+    { name = "python-dotenv" },
+    { name = "rasterio" },
+    { name = "scipy" },
 ]
 
 [[package]]
@@ -609,6 +633,19 @@ wheels = [
 ]
 
 [[package]]
+name = "python-calamine"
+version = "0.11.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/2a/6fc404cd31fb9e3c8180c6a39cb4b2c6243519c5e2acbb010b0084d28f6a/python_calamine-0.11.0.tar.gz", hash = "sha256:8524e9871f2e27aacc45b6ed08c50c995be3547268d1a29f5e463660dbe11db9", size = 219239, upload-time = "2026-12-17T18:50:09.937Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/de/6c/bffff9a21943ea5f65538e08f358df87de43768dc4acb5cc804c065af697/python_calamine-0.11.0-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:adda8b850f7071118d60a2bf710bacbc837c26d6fdbfed4e0267406538efcae3", size = 1083943, upload-time = "2026-12-17T18:47:16.243Z" },
+    { url = "https://files.pythonhosted.org/packages/94/4b/c3cd1874851f315344a7459e7e9d529cda28a0ff86aade733dd525b0529e/python_calamine-0.11.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:fd1c0ee1e1ca90eaa2ba6ecd1e058147da3ad992f590de4934e5691f9560c0c8", size = 1068963, upload-time = "2026-12-17T18:47:17.563Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/a5/5ca4a657a016cbbb4446dbfa49374e912536a9bf6661168f36559b3889ee/python_calamine-0.11.0-cp312-cp312-win32.whl", hash = "sha256:fa28fccba58d5fde0778c312991de50eaea01f5190b96018cf296a20a7958a13", size = 934473, upload-time = "2026-12-17T18:47:42.781Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/c3/5028dfbab3f871498c35cb156e59dac0de883c843bf5556a852f3b0d8467/python_calamine-0.11.0-cp312-cp312-win_amd64.whl", hash = "sha256:24858a2f4f4cbf813d5ce7e8a1e88820ed52d09fb87e2e5743d8860671394302", size = 993838, upload-time = "2026-12-17T18:47:45.125Z" },
+    { url = "https://files.pythonhosted.org/packages/28/e6/91f684c6fa6e396520a90e34aaa7976d7a4ef7f1ce281e3fda45a5e5c7e0/python_calamine-0.11.0-cp312-cp312-win_arm64.whl", hash = "sha256:27eb59cf8b08aca73e17d53f8c8cef1b70a05778fad8aeceed003430f7a48304", size = 956837, upload-time = "2026-12-17T18:47:46.868Z" },
+]
+
+[[package]]
 name = "python-dateutil"
 version = "2.9.0.post0"
 source = { registry = "https://pypi.org/simple" }
@@ -861,7 +898,9 @@ dependencies = [
     { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "mapprep", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pyproj", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "shapely", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
 ]
@@ -871,7 +910,9 @@ requires-dist = [
     { name = "geopandas" },
     { name = "mapprep", editable = "packages/mapprep" },
     { name = "numpy" },
+    { name = "pandas" },
     { name = "pillow" },
+    { name = "pyproj" },
     { name = "python-dotenv" },
     { name = "shapely", specifier = ">=2.1" },
 ]

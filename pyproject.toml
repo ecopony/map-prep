@@ -5,6 +5,7 @@ members = [
     "projects/arcade-fruit",
     "projects/carson-rem",
     "projects/carson-rem-3d",
+    "projects/colorado-ledger",
     "projects/conferences",
     "projects/cropland",
     "projects/forest-loss",
