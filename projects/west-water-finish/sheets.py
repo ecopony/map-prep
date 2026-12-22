@@ -27,10 +27,6 @@ CREDIT = "Base map: Natural Earth. Map by Edward Copony."
 # bands: driest to wettest. key: "breaks" puts values under the gaps, "ranges"
 # puts a range under each block. light_on: classes that take light labels.
 # meridian: (weight, opacity).
-RESERVOIR_NOTE = ("Each ring is a reservoir of 100,000 acre-feet or more.\n"
-                  "Its area shows its normal storage, usually without the\n"
-                  "space kept empty for floods, not the water in it today.")
-
 MAPS = {
     "water-balance": {
         "layer": "water_balance_classes",
@@ -117,39 +113,18 @@ MAPS = {
                    "record. Only large rivers are shown.")),
         "credit": f"River flow: HydroRIVERS, Lehner & Grill (2013), hydrosheds.org. {CREDIT}",
     },
-    # No classes: reservoirs.py draws these two sheets. "layer" only gives them the same
-    # land. "by" is what blue means: the purpose (map 5), or the owner (an earlier version,
-    # kept to compare).
-    "reservoirs-owner": {
-        "layer": "rainfall_classes_cadillac",
-        "by": "owner",
-        "light_on": (),
-        "meridian": (1.5, 45),
-        "title": ("RESERVOIRS", "#0F4C75"),
-        "subtitle": "Where the country stores its water, and how much",
-        "callouts": {},
-        "notes": (
-            (938, RESERVOIR_NOTE),
-            (1020, "Blue rings are the reservoirs of the Bureau of Reclamation.\n"
-                   "The law limits it to the 17 western states. Grey rings are\n"
-                   "the reservoirs of all other owners."),
-            (1102, "The five largest reservoirs are all west of the 100th\n"
-                   "meridian. Together they can hold a quarter of the water\n"
-                   "on this map. Lake Mead and Lake Powell can hold more than\n"
-                   "three years of the Colorado River.")),
-        "credit": "Reclamation reservoirs: Bureau of Reclamation. Other reservoirs and all "
-                  f"storage: National Inventory of Dams. Rivers: HydroRIVERS. {CREDIT}",
-    },
+    # No classes: reservoirs.py draws this sheet. "layer" only gives it the same land.
     "reservoirs": {
         "layer": "rainfall_classes_cadillac",
-        "by": "purpose",
         "light_on": (),
         "meridian": (1.5, 45),
         "title": ("RESERVOIRS", "#0F4C75"),
         "subtitle": "Where the country stores its water, and what for",
         "callouts": {},
         "notes": (
-            (938, RESERVOIR_NOTE),
+            (938, "Each ring is a reservoir of 100,000 acre-feet or more.\n"
+                  "Its area shows its normal storage, usually without the\n"
+                  "space kept empty for floods, not the water in it today."),
             (1020, "Blue rings are reservoirs that store water for irrigation.\n"
                    "Grey rings store it only for other purposes: flood control,\n"
                    "power, navigation and city supply."),
