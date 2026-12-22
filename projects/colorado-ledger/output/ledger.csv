@@ -1,0 +1,49 @@
+order,reach,item,label,kind,maf,running_maf,low_maf,high_maf,source
+1,Upper Colorado,natural_colorado,"Colorado and Gunnison, natural flow",gain,5.915,5.915,3.636,9.419,Reclamation natural flow
+2,Upper Colorado,export_colorado,Tunnels to the Front Range,export,-0.516,5.399,-0.673,-0.29,Reclamation use report (draft)
+3,Upper Colorado,irrigation_colorado,"Irrigation, upper Colorado",use,-0.847,4.552,-1.086,-0.607,Reclamation use report (draft)
+4,Upper Colorado,other_use_colorado,"Other use, upper Colorado",use,-0.116,4.436,-0.12,-0.109,Reclamation use report (draft)
+5,Upper Colorado,moved_colorado,Moved to the San Juan basin,transfer,-0.193,4.243,-0.232,-0.106,Reclamation use report (draft)
+6,Upper Colorado,evap_blue_mesa,"Evaporation, Blue Mesa and Morrow Point",evaporation,-0.009,4.234,-0.01,-0.007,Reclamation use report (draft)
+7,Green,natural_green,"Green, natural flow",gain,4.791,9.025,2.945,7.63,Reclamation natural flow
+8,Green,export_green,Exports from the Green,export,-0.147,8.879,-0.214,-0.103,Reclamation use report (draft)
+9,Green,irrigation_green,"Irrigation, Green",use,-1.288,7.591,-1.595,-1.002,Reclamation use report (draft)
+10,Green,other_use_green,"Other use, Green",use,-0.235,7.356,-0.254,-0.218,Reclamation use report (draft)
+11,Green,moved_green,"Moved inside the basin, Green",transfer,-0.003,7.353,-0.005,-0.0,Reclamation use report (draft)
+12,Green,evap_flaming_gorge,"Evaporation, Flaming Gorge",evaporation,-0.078,7.275,-0.082,-0.069,Reclamation use report (draft)
+13,San Juan,natural_san_juan,"San Juan, natural flow",gain,1.468,8.743,0.902,2.337,Reclamation natural flow
+14,San Juan,moved_san_juan,Received from the upper Colorado,transfer,0.196,8.939,0.108,0.235,Reclamation use report (draft)
+15,San Juan,export_san_juan,Exports from the San Juan,export,-0.08,8.859,-0.152,-0.031,Reclamation use report (draft)
+16,San Juan,irrigation_san_juan,"Irrigation, San Juan",use,-0.566,8.293,-0.696,-0.393,Reclamation use report (draft)
+17,San Juan,other_use_san_juan,"Other use, San Juan",use,-0.141,8.152,-0.168,-0.102,Reclamation use report (draft)
+18,Lake Powell,natural_other,"Small rivers above Lees Ferry, natural flow",gain,0.546,8.698,0.336,0.87,Reclamation natural flow
+19,Lake Powell,evap_powell,"Evaporation, Lake Powell",evaporation,-0.355,8.344,-0.479,-0.192,Reclamation use report (draft)
+20,Lake Powell,storage_upper,"Drawn from storage, Powell and upper reservoirs",storage,0.295,8.639,-4.069,4.798,Reclamation storage
+21,Lees Ferry,unexplained_lees_ferry,"Not explained, to Lees Ferry",unexplained,0.061,8.7,-0.627,0.733,difference
+22,Lees Ferry,gauge_lees_ferry,Lees Ferry,gauge,8.7,8.7,7.042,13.846,USGS gauge
+23,Grand Canyon,paria,Paria,gain,0.017,8.717,0.008,0.028,USGS gauge
+24,Grand Canyon,little_colorado,Little Colorado,gain,0.102,8.819,0.034,0.218,USGS gauge
+25,Grand Canyon,canyon_springs,Springs and creeks of the Grand Canyon,gain,0.314,9.133,0.232,0.425,USGS gauge
+26,Lake Mead,virgin,Virgin,gain,0.146,9.279,0.089,0.338,USGS gauge
+27,Lake Mead,evap_mead,"Evaporation, Lake Mead",evaporation,-0.502,8.777,-0.606,-0.427,Reclamation use report (draft)
+28,Lake Mead,nevada,Nevada (Las Vegas),use,-0.236,8.541,-0.284,-0.188,Reclamation use report (draft)
+29,Lake Mead,storage_mead,"Drawn from storage, Lake Mead",storage,0.328,8.869,-4.595,1.673,Reclamation storage
+30,Hoover Dam,unexplained_hoover,"Not explained, to Hoover Dam",unexplained,0.089,8.957,-0.091,0.232,difference
+31,Hoover Dam,gauge_hoover,Hoover Dam,gauge,8.957,8.957,7.442,9.615,USGS gauge
+32,Lake Mohave,evap_mohave,"Evaporation, Lake Mohave",evaporation,-0.143,8.814,-0.151,-0.129,Reclamation use report (draft)
+33,Lake Havasu,bill_williams,Bill Williams,gain,0.037,8.852,0.015,0.176,USGS gauge
+34,Lake Havasu,evap_havasu,"Evaporation, Lake Havasu",evaporation,-0.132,8.719,-0.135,-0.126,Reclamation use report (draft)
+35,Lake Havasu,mwd,Colorado River Aqueduct (Metropolitan),export,-0.89,7.829,-1.179,-0.538,Reclamation Lower Basin accounting
+36,Lake Havasu,cap,Central Arizona Project,export,-1.417,6.412,-1.66,-0.818,Reclamation Lower Basin accounting
+37,Headgate Rock Dam,crit,"Colorado River Indian Reservation, Arizona",use,-0.318,6.094,-0.402,-0.202,Reclamation Lower Basin accounting
+38,Palo Verde Dam,palo_verde,Palo Verde Irrigation District,use,-0.343,5.751,-0.434,-0.27,Reclamation Lower Basin accounting
+39,Imperial Dam,evap_lower_dams,"Evaporation, diversion dams",evaporation,-0.028,5.723,-0.029,-0.027,Reclamation use report (draft)
+40,Imperial Dam,imperial,Imperial Irrigation District,export,-2.631,3.092,-2.918,-2.187,Reclamation Lower Basin accounting
+41,Imperial Dam,coachella,Coachella Valley,export,-0.327,2.765,-0.356,-0.287,Reclamation Lower Basin accounting
+42,Imperial Dam,arizona_other,"Other Arizona users, mostly Yuma",use,-0.792,1.973,-0.866,-0.678,Reclamation use report (draft)
+43,Imperial Dam,california_other,Other California users,use,-0.061,1.912,-0.077,-0.04,Reclamation use report (draft)
+44,Yuma,gila,"Gila, what reaches the Colorado",gain,0.015,1.927,0.004,0.093,USGS gauge
+45,Morelos Dam,mexico_treaty,"Mexico, under the 1944 treaty",delivery,-1.449,0.478,-1.549,-1.24,Reclamation use report (draft)
+46,Morelos Dam,mexico_bypass,Salty drain water to the Santa Clara wetland,delivery,-0.129,0.349,-0.152,-0.105,Reclamation use report (draft)
+47,Morelos Dam,mexico_excess,"Mexico, more than the treaty",delivery,-0.046,0.303,-0.171,-0.007,Reclamation use report (draft)
+48,Morelos Dam,unexplained_border,"Not explained, Hoover Dam to the border",unexplained,-0.303,-0.0,-0.419,-0.184,difference

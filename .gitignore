@@ -15,3 +15,6 @@ cache
 # Allow .png files and layer documentation to be tracked
 !**/output/**/*.png
 !**/output/LAYERS.md
+
+# The Colorado ledger is small and is the data of map 6, so git tracks it
+!projects/colorado-ledger/output/*.csv
