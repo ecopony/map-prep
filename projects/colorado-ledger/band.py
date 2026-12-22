@@ -25,6 +25,7 @@ HERE = Path(__file__).parent
 KM = 10.0         # kilometres of band width for one million acre-feet a year
 SMOOTH = 55       # kilometres: how much the course of the river is rounded
 DRIFT = 90        # kilometres in which the band returns to the river after an offtake
+RAMP = 30         # kilometres in which the band takes a gain or loss on one bank
 # What a ribbon is.
 WATER, USE, AIR, STORED, UNKNOWN = 'water', 'use', 'evaporation', 'storage', 'unexplained'
 INK, SOFT = 'ink', 'soft'
@@ -78,10 +79,13 @@ class Band:
         """Gain (or lose) water evenly between two places."""
         self.width += maf * np.clip((np.arange(len(self.p)) - a) / max(b - a, 1), 0, 1)
 
-    def step(self, i, side, maf):
-        """Gain or lose water at one place on one bank (1 left, -1 right). The other bank stays."""
-        self.width[i:] += maf
-        self.shift[i:] += side * maf / 2 * np.exp(-np.arange(len(self.p) - i) / DRIFT)
+    def step(self, i, side, maf, ramp=RAMP):
+        """Gain or lose water on one bank (1 left, -1 right) from place i. The other bank stays."""
+        far = np.arange(len(self.p) - i)
+        s = np.clip(far / ramp, 0, 1)
+        part = maf * s * s * (3 - 2 * s)
+        self.width[i:] += part
+        self.shift[i:] += side * part / 2 * np.exp(-np.maximum(far - ramp, 0) / DRIFT)
 
     def edge(self, i, side):
         return side * self.width[i] / 2 + self.shift[i]
@@ -89,17 +93,22 @@ class Band:
     def point(self, i, offset):
         return self.p[i] + self.left[i] * offset * KM * 1000
 
-    def take(self, lonlat, side, maf):
-        """Take water off one bank; gives the middle of the strip and its direction."""
+    def take(self, lonlat, side, maf, ramp=RAMP):
+        """Take water off one bank; gives the middle of the strip and its direction. The strip
+        starts below the band, which uncovers it on the length of the ramp."""
         i = self.near(lonlat)
-        start = self.point(i - 1, self.edge(i - 1, side) - side * maf / 2)
-        self.step(i, side, -maf)
+        start = self.point(i, self.edge(i, side) - side * maf / 2)
+        self.step(i, side, -maf, ramp)
         return start, self.t[i]
 
-    def join(self, i, side, maf):
-        """Receive water on one bank; gives where the middle of the new strip starts."""
-        self.step(i, side, maf)
-        return self.point(i, self.edge(i, side) - side * maf / 2), self.t[i]
+    def join(self, i, side, maf, ramp=RAMP):
+        """Receive water on one bank; gives the middle of the new strip, from where it touches
+        the band to where the band covers it, and its first direction."""
+        old = [self.edge(k, side) for k in range(len(self.p))]
+        self.step(i, side, maf, ramp)
+        last = min(i + ramp + 2, len(self.p) - 1)
+        strip = [self.point(k, old[k] + side * maf / 2) for k in range(i, last + 1)]
+        return np.array(strip), self.t[i]
 
     def shape(self, a=0, b=None):
         b = b or len(self.p) - 1
@@ -128,11 +137,11 @@ def main():
     lines = courses(os.environ['HYDROSHEDS_DIR'])
     raw = {k: np.array(v.coords) for k, v in lines.items()}
 
-    out = {'band': [], 'ribbons': [], 'gauges': [], 'labels': []}
+    out = {'band': [], 'ribbons': [], 'air': [], 'gauges': [], 'labels': []}
 
-    def fill(shape, kind, z, alpha=1.0, name='', maf=None):
+    def fill(shape, kind, z, name='', maf=None):
         out['band' if z == 5 else 'ribbons'].append(
-            {'name': name, 'kind': kind, 'maf': maf, 'opacity': round(alpha, 2), 'geometry': shape})
+            {'name': name, 'kind': kind, 'maf': maf, 'geometry': shape})
 
     def label(p, name, maf=None, ha='left', va='center', size=13, color=INK):
         # `p` is the end of the ribbon and a small gap; the finish sets the type there.
@@ -140,21 +149,21 @@ def main():
                               'va': va, 'tone': color, 'geometry': Point(p)})
 
     def offtake(band, place, side, item, name, end, heading, color=USE, ha='left', gap=(12, 0),
-                va='center', pull=.45):
+                va='center', pull=.45, ramp=RAMP):
         """A ribbon that leaves the band; `item` is a ledger item, or a number."""
         maf = abs(sum(r[i] for i in item) if isinstance(item, (list, tuple)) else r[item])
-        start, direction = band.take(place, side, maf)
+        start, direction = band.take(place, side, maf, ramp)
         path = curve(start, direction, at(*end), unit(heading), pull)
         fill(ribbon(path, maf), color, 4, name=name, maf=maf)
         label(path[-1] + np.array(gap) * 1000, name, maf, ha, va)
 
-    def evaporate(band, place, side, item, name, end, heading, ha='left', gap=(10, 0), va='center'):
-        """Evaporation: the ribbon breaks up into drops, because nobody receives it."""
+    def evaporate(band, place, side, item, name, end, heading, ha='left', gap=(10, 0), va='center',
+                 ramp=RAMP):
+        """Evaporation: only a line. The finish breaks it up into drops, because nobody receives it."""
         maf = abs(sum(r[i] for i in item) if isinstance(item, (list, tuple)) else r[item])
-        start, direction = band.take(place, side, maf)
+        start, direction = band.take(place, side, maf, ramp)
         path = curve(start, direction, at(*end), unit(heading))
-        for k in range(0, 56, 7):
-            fill(ribbon(path[k:k + 6], maf * (1 - k / 110)), AIR, 4, 1 - k / 160, name, maf)
+        out['air'].append({'name': name, 'maf': maf, 'geometry': LineString(path)})
         label(path[-1] + np.array(gap) * 1000, name, maf, ha, va, color=SOFT)
 
     # The three rivers of the Upper Basin, each from its source to its meeting place.
@@ -178,16 +187,17 @@ def main():
 
     green = Band(branch('green', (-110.05, 38.9), meet_green, -1))
     green.grow(0, green.near((-109.6, 40.0)), r.natural_green)
-    evaporate(green, (-109.75, 41.35), 1, 'evap_flaming_gorge', 'Evaporation,\nFlaming Gorge', (-108.9, 41.35), 0)
-    offtake(green, (-109.35, 40.45), -1, 'export_green', 'To the Wasatch Front\nand Cheyenne', (-111.5, 40.8), 170, ha='right', gap=(-10, 0))
+    evaporate(green, (-109.75, 41.35), 1, 'evap_flaming_gorge', 'Evaporation,\nFlaming Gorge', (-108.75, 41.45), 10)
+    offtake(green, (-109.35, 40.45), -1, 'export_green', 'To the Wasatch Front\nand Cheyenne', (-111.5, 40.8), 170, ha='right', gap=(0, 9),
+            va='bottom')
     offtake(green, (-109.7, 39.95), -1, 'irrigation_green', 'Farms along\nthe Green', (-111.2, 39.75), 190, ha='right', gap=(-10, 0))
     offtake(green, (-109.95, 39.45), -1, ['other_use_green', 'moved_green'], 'Towns, power and\nother use', (-111.1, 39.05), 200, ha='right', gap=(-10, 0))
 
     san_juan = Band(branch('san_juan', (-109.75, 37.2), meet_san_juan, 1), 25)
     san_juan.grow(0, san_juan.near((-108.0, 36.7)), r.natural_san_juan)
-    end, direction = san_juan.join(san_juan.near((-108.75, 37.0)), -1, r.moved_san_juan)
-    moved = curve(transfer_start, transfer_dir, end + direction * 4000, direction, .6)
-    label(at(-108.55, 37.72), 'To the San Juan', r.moved_san_juan)
+    strip, direction = san_juan.join(san_juan.near((-108.75, 37.0)), -1, r.moved_san_juan)
+    moved = [*curve(transfer_start, transfer_dir, strip[0], direction, .6), *strip[1:]]
+    label(at(-108.85, 37.72), 'To the San Juan', r.moved_san_juan)
     offtake(san_juan, (-107.5, 36.85), 1, 'export_san_juan', 'To the Rio Grande', (-106.6, 36.2), -20)
     offtake(san_juan, (-108.3, 36.75), 1, 'irrigation_san_juan', 'Farms along\nthe San Juan', (-107.65, 35.75), -60)
     offtake(san_juan, (-109.05, 37.1), 1, 'other_use_san_juan', 'Towns, power\nand other use', (-108.95, 36.05), -80, ha='center', gap=(0, -26))
@@ -195,42 +205,44 @@ def main():
 
     for band, i, side in ((green, meet_green, -1), (san_juan, meet_san_juan, 1)):
         maf = band.width[-1]
-        end, direction = main_line.join(i, side, maf)
-        tail = curve(band.p[-1], band.t[-1], end + direction * 6000, direction)
+        strip, direction = main_line.join(i, side, maf, 60)
+        last = len(band.p) - 1
+        tail = [*curve(band.point(last, band.shift[last]), band.t[-1], strip[0], direction), *strip[1:]]
         fill(unary_union([band.shape(), ribbon(tail, maf)]), WATER, 5,
              name='Green' if band is green else 'San Juan', maf=maf)
 
     ferry = main_line.near((-111.6, 36.87))
     main_line.grow(meet_green, ferry, r.natural_other + r.unexplained_lees_ferry)
 
-    def pour(place, side, item, name, start, heading, ha, gap=(-12, 0), va='center'):
-        end, direction = main_line.join(main_line.near(place), side, r[item])
-        path = curve(at(*start), unit(heading), end + direction * 5000, direction)
-        fill(ribbon(path, r[item]), STORED, 6, name=name, maf=r[item])
+    def pour(place, side, item, name, start, heading, ha, gap=(-12, 0), va='center', ramp=RAMP):
+        strip, direction = main_line.join(main_line.near(place), side, r[item], ramp)
+        path = [*curve(at(*start), unit(heading), strip[0], direction), *strip[1:]]
+        fill(ribbon(path, r[item]), STORED, 4, name=name, maf=r[item])
         label(at(*start) + np.array(gap) * 1000, name, r[item], ha, va)
 
     pour((-111.05, 37.1), -1, 'storage_upper', 'Drawn from storage,\nPowell and others', (-111.9, 38.0), -70,
-         'center', (0, 10), 'bottom')
-    evaporate(main_line, (-111.25, 37.0), 1, 'evap_powell', 'Evaporation,\nLake Powell', (-110.5, 36.15), -70,
-              ha='center', gap=(0, -12), va='top')
+         'center', (0, 10), 'bottom', 24)
+    evaporate(main_line, (-111.25, 37.0), 1, 'evap_powell', 'Evaporation,\nLake Powell', (-110.3, 35.95), -65,
+              ha='center', gap=(0, -12), va='top', ramp=20)
 
     # Grand Canyon to Hoover Dam
     hoover = main_line.near((-114.74, 36.01))
     main_line.grow(ferry, hoover - 60, r.canyon_springs + r.paria + r.little_colorado + r.unexplained_hoover)
-    label(at(-111.85, 35.25), 'Grand Canyon springs\nand small rivers', r.canyon_springs + r.paria
+    label(at(-111.3, 35.1), 'Grand Canyon springs\nand small rivers', r.canyon_springs + r.paria
           + r.little_colorado + r.unexplained_hoover, 'center', color=WATER)
-    end, direction = main_line.join(hoover - 75, -1, r.virgin)
-    fill(ribbon(curve(at(-112.9, 37.3), unit(215), end, direction), r.virgin), WATER, 5, name='Virgin', maf=r.virgin)
+    strip, direction = main_line.join(hoover - 75, -1, r.virgin, 20)
+    fill(ribbon([*curve(at(-112.9, 37.3), unit(215), strip[0], direction), *strip[1:]], r.virgin), WATER, 5,
+         name='Virgin', maf=r.virgin)
     label(at(-112.85, 37.42), 'Virgin River', r.virgin, 'center', 'bottom', color=WATER)
     pour(main_line.place(hoover - 50), -1, 'storage_mead', 'Drawn from storage,\nLake Mead', (-114.45, 37.35), -80,
-         'center', (0, 10), 'bottom')
-    offtake(main_line, main_line.place(hoover - 22), -1, 'nevada', 'Las Vegas', (-115.75, 36.35), 180, ha='right',
-            gap=(-8, 0))
-    evaporate(main_line, main_line.place(hoover - 4), 1, 'evap_mead', 'Evaporation,\nLake Mead', (-113.75, 35.4), -40, gap=(6, -4))
+         'center', (0, 10), 'bottom', 24)
+    offtake(main_line, main_line.place(hoover - 22), -1, 'nevada', 'Southern Nevada', (-115.75, 36.35), 180, ha='right',
+            gap=(-8, 0), ramp=20)
+    evaporate(main_line, main_line.place(hoover - 26), 1, 'evap_mead', 'Evaporation,\nLake Mead', (-113.35, 35.3), -25, gap=(8, -4), ramp=24)
 
     # Hoover Dam to the border
     evaporate(main_line, (-114.6, 35.05), 1, ['evap_mohave', 'evap_havasu'], 'Evaporation, Lakes\nMohave and Havasu',
-              (-113.6, 34.62), -20, gap=(6, 0))
+              (-113.25, 34.6), -15, gap=(8, 0))
     offtake(main_line, (-114.35, 34.6), -1, 'mwd', 'Los Angeles, San Diego\nColorado River Aqueduct', (-117.0, 34.15), 180,
             ha='left', gap=(-28, 14), va='bottom')
     offtake(main_line, (-114.3, 34.35), 1, 'cap', 'Phoenix and Tucson\nCentral Arizona Project', (-112.0, 33.75), -15)
@@ -244,23 +256,25 @@ def main():
     offtake(main_line, (-114.5, 33.1), -1, 'imperial', 'IMPERIAL VALLEY', (-115.8, 32.92), 185, ha='right', gap=(-10, 0))
     offtake(main_line, (-114.5, 33.0), 1, 'arizona_other', 'Yuma farms and\nother Arizona users', (-113.0, 32.3), -20)
     offtake(main_line, (-114.72, 32.72), -1, ['mexico_treaty', 'mexico_excess'], 'Mexicali Valley,\nMexico', (-115.7, 32.25), 200,
-            ha='right', gap=(-10, 0))
-    offtake(main_line, (-114.8, 32.55), 1, 'mexico_bypass', 'Salty drain water to the\nSanta Clara wetland', (-114.3, 31.95), -40, gap=(8, -6))
+            ha='right', gap=(-10, 0), ramp=18)
+    offtake(main_line, (-114.8, 32.55), 1, 'mexico_bypass', 'Salty drain water to the\nSanta Clara wetland', (-114.25, 31.72), -45, gap=(8, -6), ramp=5)
     border = main_line.near((-114.8, 32.5))
     print('left in the band at the border:', round(main_line.width[border + 2], 3), 'MAF')
     fill(main_line.shape(0, border), WATER, 5, name='Colorado')
-    label(at(-115.35, 31.45), 'After Mexico, nothing\nis left in the ledger', 0, 'center')
+    label(at(-115.45, 31.35), 'Below Mexico’s dam, little\nor no water is left. In 2014\na release reached the Gulf.', 0, 'center')
 
     for lonlat, name, item, ha in (((-109.35, 42.45), 'Green River', 'natural_green', 'left'),
                                    ((-107.6, 40.45), 'Upper Colorado and Gunnison', 'natural_colorado', 'center'),
                                    ((-106.45, 37.95), 'San Juan River', 'natural_san_juan', 'center')):
         label(at(*lonlat), f'{name},\nnatural flow', r[item], ha, color=WATER)
-    label(at(-109.75, 37.75), 'Small rivers', r.natural_other + r.unexplained_lees_ferry, color=WATER)
+    label(at(-109.95, 37.53), 'Small rivers', r.natural_other + r.unexplained_lees_ferry, color=WATER)
 
     for i, name in ((ferry, 'Lees Ferry'), (hoover, 'Hoover Dam')):
         a, b = main_line.point(i, main_line.edge(i, 1)), main_line.point(i, main_line.edge(i, -1))
         out['gauges'].append({'name': name, 'maf': round(main_line.width[i], 2), 'geometry': LineString([a, b])})
         print(name, round(main_line.width[i], 2))
+        if abs(main_line.width[i] - r['gauge_' + name.split()[0].lower().replace('lees', 'lees_ferry')]) > .005:
+            raise SystemExit(f'the band does not agree with the gauge at {name}')
 
     if abs(main_line.width[border + 2]) > .005:
         raise SystemExit('the band does not end at zero')

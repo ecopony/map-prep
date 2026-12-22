@@ -35,6 +35,7 @@ the repo root (not tracked). Copy `.env.example` and set the paths for your mach
 | `NHD_DIR` | USGS National Hydrography Dataset, by state code | `stylized-pdx` |
 | `DATA_DIR` | Catch-all for project-specific downloads | `wind-turbines` |
 | `RAINFALL_GPKG` | `rainfall.gpkg`, if it is not in `projects/rainfall/output/` | `west-water-finish` |
+| `COLORADO_BASEMAP` | `colorado_basemap_rustgis.svg`, exported from RustGIS | `west-water-finish` |
 | `BLENDER` | The Blender executable, if it is not in `/Applications/Blender.app` | `west-water-finish` (relief style) |
 | `VECTORCRAFT_CLI` | `vectorcraft-cli`, if it is not in `/Applications/VectorCraft.app` | `mapprep.vectorcraft` |
 

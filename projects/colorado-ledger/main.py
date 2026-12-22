@@ -195,11 +195,16 @@ def gauges(path):
     return t.rename(columns={v: k for k, v in GAUGES.items()})
 
 
-def drawdown(path):
-    """Storage lost in each year, in thousand acre-feet."""
+def stored(path):
+    """Storage on each day, in thousand acre-feet."""
     body = path.read_text().split('"#SERIES DATA#"')[1].split('\n', 1)[1]
     d = pd.read_csv(io.StringIO(body))
-    s = d.set_index(d['Datetime (UTC)'].str[:10]).Result.astype(float) / 1000
+    return d.set_index(d['Datetime (UTC)'].str[:10]).Result.astype(float) / 1000
+
+
+def drawdown(path):
+    """Storage lost in each year, in thousand acre-feet."""
+    s = stored(path)
     return pd.Series({y: s[f'{y}-01-01'] - s[f'{y + 1}-01-01'] for y in YEARS})
 
 
@@ -377,6 +382,11 @@ def main():
     OUT.mkdir(exist_ok=True)
     table.round(3).to_csv(OUT / 'ledger.csv', index=False)
     pd.concat([t, checks, context], axis=1).rename_axis('year').round(1).to_csv(OUT / 'ledger_by_year.csv')
+    lakes = pd.DataFrame({k: stored(base / f'rise_{STORAGE[k]}.csv') for k in ('powell', 'mead')})
+    firsts = lakes[lakes.index.str.endswith('-01')].loc['2006-01-01':'2026-01-01']
+    if len(firsts) != 241 or firsts.isna().any().any():
+        raise SystemExit('the storage of Powell and Mead has gaps')
+    (firsts / 1000).round(3).rename_axis('date').to_csv(OUT / 'storage.csv')
     print(table[['reach', 'label', 'kind', 'maf', 'running_maf', 'low_maf', 'high_maf']]
           .to_string(index=False, float_format='{:.3f}'.format))
     print('\nby kind:', table[table.kind != 'gauge'].groupby('kind').maf.sum().round(3).to_dict())

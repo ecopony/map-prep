@@ -898,7 +898,9 @@ dependencies = [
     { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "mapprep", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pyproj", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "shapely", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
 ]
@@ -908,7 +910,9 @@ requires-dist = [
     { name = "geopandas" },
     { name = "mapprep", editable = "packages/mapprep" },
     { name = "numpy" },
+    { name = "pandas" },
     { name = "pillow" },
+    { name = "pyproj" },
     { name = "python-dotenv" },
     { name = "shapely", specifier = ">=2.1" },
 ]

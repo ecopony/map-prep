@@ -6,7 +6,9 @@ dependencies = [
     "geopandas",
     "mapprep",
     "numpy",
+    "pandas",
     "pillow",
+    "pyproj",
     "python-dotenv",
     "shapely>=2.1",
 ]

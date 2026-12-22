@@ -34,12 +34,19 @@
 - **Rationale**: Made 2026-12-22, so that a change of period needs no new work.
 - **Facts** *(measured 2026-12-22 with pandas)*: 20 rows, 48 columns.
 
+## storage.csv
+- **Role**: Water in Lake Powell and Lake Mead, for the lower panel of map 6.
+- **Source**: Reclamation RISE, daily storage, items 509 and 6124 (`$COLORADO_DIR/rise_*.csv`).
+- **Processing**: `main.py` keeps the value of the first day of each month and stops if a month is missing.
+- **Rationale**: Made 2026-12-22. The user chose the storage of the two lakes for the panel.
+- **Facts** *(measured 2026-12-22)*: 241 rows, 2006-01-01 to 2026-01-01, million acre-feet (`powell`, `mead`). Together 26.7 at the start and 15.1 at the end; highest 30.9 (2012-01), lowest 12.8 (2023-04).
+
 ## band.gpkg
 - **Role**: The Minard band as exact shapes for the VectorCraft finish. In RustGIS it is only a guide.
 - **Source**: `ledger.csv`; the course of the rivers from HydroRIVERS (`$HYDROSHEDS_DIR`).
-- **Processing**: `band.py`. 1 MAF a year is 10 km of width. The course is rounded (55 km), because the true bends are tighter than the band. An offtake leaves on one bank and the other bank stays; the band then returns to the river in about 90 km. Natural flow grows evenly along each headwater river. Offtakes are near their true places, set by hand; the uses of the Upper Basin have no single place. The small gains and losses near Yuma, 0.02 MAF together, have no ribbon. The script stops if the band does not end at zero.
+- **Processing**: `band.py`. 1 MAF a year is 10 km of width. The course is rounded (55 km), because the true bends are tighter than the band. An offtake leaves on one bank and the other bank stays. The band takes each gain or loss in about 30 km, so it has no steps, and then returns to the river in about 90 km. Evaporation is only a line (`air`): the finish makes the drops. Natural flow grows evenly along each headwater river. Offtakes are near their true places, set by hand; the uses of the Upper Basin have no single place. The small gains and losses near Yuma, 0.02 MAF together, have no ribbon. The script stops if the band does not end at zero or does not agree with a gauge.
 - **Rationale**: Made 2026-12-22. Period 2006–2025, Upper Basin use by river and the form are decisions of the user, from a matplotlib draft (`band-draft.png`, in the history of the branch). The user did not want matplotlib in the final version: "i want a rust step for all of the basemap/context data. then we'll use vectorcraft to get the minard action on it". Not EPSG:5070, which tilts the basin. No ghost band: 16.5 MAF is water before use, but the band has the Upper Basin use taken out, so the two do not compare.
-- **Facts** *(measured 2026-12-22 with geopandas)*: EPSG:26912. `band` 4 polygons (`name`, `kind`, `maf`); `ribbons` 55 polygons (`kind`: use, evaporation, storage, unexplained; an evaporation ribbon is 8 pieces with `opacity`); `gauges` 2 lines (Lees Ferry 8.70, Hoover Dam 8.96); `labels` 34 points (`text`, `maf`, `ha`, `va`, `tone`). `kind` and `opacity` are in `band` and `ribbons`.
+- **Facts** *(measured 2026-12-22 with geopandas)*: EPSG:26912. `band` 4 polygons (`name`, `kind`, `maf`); `ribbons` 23 polygons (`kind`: use, storage, unexplained); `air` 4 lines (`name`, `maf`); `gauges` 2 lines (Lees Ferry 8.70, Hoover Dam 8.96); `labels` 34 points (`text`, `maf`, `ha`, `va`, `tone`). The widths of all ribbons agree with `maf`; the gains on the labels add up to the ledger (14.07).
 
 ## basemap.gpkg
 - **Role**: Context for the RustGIS base map: `ocean`, `states`, `mexico`, `border`, `lakes`, `rivers`, `cities`.
