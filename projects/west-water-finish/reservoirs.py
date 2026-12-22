@@ -109,8 +109,8 @@ def draw_names(d, lakes):
 
 
 def draw_key(d, look, words):
-    x0, base_y = KEY_X, 1150
-    d.label(x0, 1000, 'Reservoir storage (million acre-feet)', 17, style='SemiBold')
+    x0, base_y = KEY_X, 1142
+    d.label(x0, 992, 'Reservoir storage (million acre-feet)', 17, style='SemiBold')
     for maf, name in KEY:
         r = float(radius(maf))
         ring(d, x0 + RADIUS, base_y - r, r, f'Key {maf}')
@@ -187,9 +187,7 @@ def illustrated_sheet(slug, stem):
         for y, s in sheet['notes']:
             d.label(58, y, s, 17)
         draw_key(d, LOOK['meridian'], LOOK['key'])
-        source, rest = sheet['credit'].split(' Base map: ')
-        d.label(KEY_X, 1178, source, 11.5)
-        d.label(KEY_X, 1194, f'Base map: {rest}', 11.5)
+        illustrated.draw_relief_credit(d, sheet)
 
         d.layer('Paper')
         paper = Path(folder) / 'paper.jpg'

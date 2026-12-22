@@ -4,6 +4,7 @@ Recipe and rationale: shared/styles/illustrated.md. Phosphate and Baskerville co
 macOS; on another system pick other faces.
 """
 import tempfile
+import textwrap
 from pathlib import Path
 
 import shapely
@@ -11,8 +12,8 @@ from shapely.affinity import rotate, translate
 
 from mapprep.vectorcraft import Drawing, coast_dots_d, line_d, paper_texture, path_d
 from plants import PLANTS
-from sheets import (H, KEY_X, MAPS, W, draw_cities, draw_key, draw_meridian, geometry,
-                    state_lines)
+from sheets import (H, KEY_X, MAPS, RELIEF_CREDIT, W, draw_cities, draw_key, draw_meridian,
+                    geometry, state_lines)
 
 COLORS = {"Sea": "#CBDAD6", "Sea dots": "#B3C9C6", "Neighbors": "#F2E8D6",
           "Lake": "#A9C4CB", "Shadow": "#2B1606", "Light": "#FFF6DF",
@@ -79,6 +80,13 @@ def draw_type(d, sheet, look):
     source, base = sheet['credit'].split(' Base map: ')
     d.label(KEY_X, 1174, source, 11.5)
     d.label(KEY_X, 1190, f'Base map: {base}', 11.5)
+
+
+def draw_relief_credit(d, sheet):
+    """The credit of a sheet with hillshade: small, in lines that end above the bottom edge."""
+    lines = textwrap.wrap(sheet['credit'], 125) + textwrap.wrap(RELIEF_CREDIT, 125)
+    for i, s in enumerate(reversed(lines)):
+        d.label(KEY_X, 1202 - 13 * i, s, 10.5)
 
 
 def draw_paper(d, stem):
