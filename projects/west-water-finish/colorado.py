@@ -1,12 +1,15 @@
 """The River That Doesn't Reach the Sea: the Colorado as a band as wide as its water.
 
-    uv run colorado.py
+    uv run colorado.py [--print FOLDER]
 
 Unlike the other sheets the base map comes from RustGIS, as an SVG (COLORADO_BASEMAP). The
 band, its labels and the numbers come from projects/colorado-ledger, and so does the page:
-17 x 22 in, in the projection of page.py. After Minard, 1869.
+17 x 22 in, in the projection of page.py. After Minard, 1869. --print also writes a
+PNG at 300 dpi and a PDF to FOLDER; they are too large for git.
 """
+import argparse
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -20,7 +23,7 @@ from pyproj import Transformer
 from shapely.affinity import translate
 
 import illustrated
-from mapprep.vectorcraft import Drawing, dot_d, line_d, paper_texture, path_d
+from mapprep.vectorcraft import DEFAULT_CLI, Drawing, dot_d, line_d, paper_texture, path_d
 
 HERE = Path(__file__).resolve().parent
 LEDGER = HERE.parent / 'colorado-ledger'
@@ -290,4 +293,14 @@ def draw(stem):
 
 
 if __name__ == '__main__':
-    draw(HERE / 'output/colorado-illustrated')
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
+    args = ap.parse_args()
+    stem = HERE / 'output/colorado-illustrated'
+    draw(stem)
+    if args.folder:
+        cli = os.environ.get('VECTORCRAFT_CLI') or DEFAULT_CLI
+        for kind in ('png', 'pdf'):
+            subprocess.run([cli, 'run', '--in', f'{stem}.vectorcraft', '--export',
+                            str(args.folder.expanduser() / f'colorado-print.{kind}'), '--ppi', '300'],
+                           check=True)

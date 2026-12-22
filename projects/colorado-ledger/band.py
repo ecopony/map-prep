@@ -267,6 +267,7 @@ def main():
                                    ((-107.6, 40.45), 'Upper Colorado and Gunnison', 'natural_colorado', 'center'),
                                    ((-106.45, 37.95), 'San Juan River', 'natural_san_juan', 'center')):
         label(at(*lonlat), f'{name},\nnatural flow', r[item], ha, color=WATER)
+    label(at(-110.78, 32.72), 'Gila River:\nalmost all used\nupstream', r.gila, 'center', color=WATER)
     label(at(-110.03, 37.53), 'Small rivers', r.natural_other + r.unexplained_lees_ferry, color=WATER)
 
     for i, name in ((ferry, 'Lees Ferry'), (hoover, 'Hoover Dam')):
