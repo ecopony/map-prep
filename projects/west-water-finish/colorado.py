@@ -49,7 +49,7 @@ CITIES = {'Denver': 'left', 'Salt Lake City': 'below', 'San Diego': 'right', 'Ph
           'Tucson': 'right', 'Las Vegas': 'left', 'Mexicali': 'below'}
 NOTES = (('HOW TO READ IT', ('The band is the water in the river. It gets',
                              'wider where water comes in and narrower',
-                             'where somebody takes it out.')),)
+                             'where it goes out.')),)
 # A close reading of the numbers, and the credits. Copernicus requires its notice word for word.
 COUNTING = ('Above Lees Ferry the band starts as natural flow and most uses are estimates.',
             'Below it, most uses are measured: water taken minus water returned. Small',
