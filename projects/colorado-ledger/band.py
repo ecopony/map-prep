@@ -245,11 +245,11 @@ def main():
               (-113.25, 34.6), -15, gap=(8, 0))
     offtake(main_line, (-114.35, 34.6), -1, 'mwd', 'Los Angeles, San Diego\nColorado River Aqueduct', (-117.0, 34.15), 180,
             ha='left', gap=(-28, 14), va='bottom')
-    offtake(main_line, (-114.3, 34.35), 1, 'cap', 'Phoenix and Tucson\nCentral Arizona Project', (-112.0, 33.75), -15)
-    offtake(main_line, (-114.4, 34.0), 1, 'crit', 'Colorado River\nIndian Reservation', (-113.35, 33.3), -30)
+    offtake(main_line, (-114.3, 34.35), 1, 'cap', 'Phoenix and Tucson\nCentral Arizona Project', (-112.17, 33.78), -15)
+    offtake(main_line, (-114.4, 34.0), 1, 'crit', 'Colorado River\nIndian Reservation', (-113.45, 33.3), -30)
     offtake(main_line, (-114.6, 33.75), -1, 'palo_verde', 'Palo Verde farms', (-115.6, 33.75), 175, ha='right', gap=(-8, 0))
     offtake(main_line, (-114.55, 33.55), 1, 'unexplained_border', 'Not explained: probably\nplants and the ground',
-            (-113.35, 32.85), -20, color=UNKNOWN)
+            (-113.35, 32.78), -20, color=UNKNOWN)
     main_line.grow(main_line.near((-114.55, 33.5)), main_line.near((-114.6, 32.9)),
                    r.evap_lower_dams + r.california_other + r.bill_williams + r.gila)
     offtake(main_line, (-114.55, 33.3), -1, 'coachella', 'Coachella Valley', (-116.1, 33.4), 170, ha='right', gap=(-8, 0))
@@ -267,7 +267,7 @@ def main():
                                    ((-107.6, 40.45), 'Upper Colorado and Gunnison', 'natural_colorado', 'center'),
                                    ((-106.45, 37.95), 'San Juan River', 'natural_san_juan', 'center')):
         label(at(*lonlat), f'{name},\nnatural flow', r[item], ha, color=WATER)
-    label(at(-109.95, 37.53), 'Small rivers', r.natural_other + r.unexplained_lees_ferry, color=WATER)
+    label(at(-110.03, 37.53), 'Small rivers', r.natural_other + r.unexplained_lees_ferry, color=WATER)
 
     for i, name in ((ferry, 'Lees Ferry'), (hoover, 'Hoover Dam')):
         a, b = main_line.point(i, main_line.edge(i, 1)), main_line.point(i, main_line.edge(i, -1))

@@ -44,14 +44,16 @@ STATES = {'WYOMING': (-107.3, 43.35), 'UTAH': (-113.2, 39.0), 'NEVADA': (-116.6,
 # City: side of its name.
 CITIES = {'Denver': 'left', 'Salt Lake City': 'below', 'San Diego': 'right', 'Phoenix': 'right',
           'Tucson': 'right', 'Albuquerque': 'right', 'Las Vegas': 'left', 'Mexicali': 'below'}
-NOTES = (('HOW TO READ IT', ('The band is the water in the river. It gets wider where',
-                             'water comes in and narrower where somebody takes it out.')),
-         ('TWO WAYS TO COUNT', ('Above Lees Ferry the band starts as natural flow, the river',
-                                'before any use, and most uses are estimates. Below it,',
-                                'most uses are measured: water taken minus water returned.',
-                                'Small differences from the gauges are part of “Small rivers”',
-                                'and “Grand Canyon springs.”')))
-PANEL = (752, 1070, 1190, 1552)            # left, top, right, bottom
+NOTES = (('HOW TO READ IT', ('The band is the water in the river. It gets',
+                             'wider where water comes in and narrower',
+                             'where somebody takes it out.')),
+         ('TWO WAYS TO COUNT', ('Above Lees Ferry the band starts as natural',
+                                'flow, the river before any use, and most uses',
+                                'are estimates. Below it, most uses are',
+                                'measured: water taken minus water returned.',
+                                'Small differences from the gauges are part of',
+                                '“Small rivers” and “Grand Canyon springs.”')))
+PANEL = (724, 1046, 1194, 1558)            # left, top, right, bottom
 
 degrees = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
 
@@ -100,16 +102,16 @@ def amount(v):
 def draw_labels(d, labels):
     for t in labels.itertuples():
         big = t.text == 'IMPERIAL VALLEY'
-        size, number, lead = (17, 25, 25) if big else (13, 17, 17)
+        size, number, lead = (18, 26, 26) if big else (14, 18, 18)
         lines = t.text.split('\n')
         x, y = t.geometry.x, t.geometry.y
-        tall = len(lines) * 15 + lead
+        tall = len(lines) * 16 + lead
         top = y - {'center': tall / 2, 'top': 0, 'bottom': tall}[t.va]
         style = {'justify': t.ha}
         for i, s in enumerate(lines):
-            halo(d, x, top + 12 + 15 * i, s, size, TONE[t.tone], style='SemiBold' if big else 'Medium',
+            halo(d, x, top + 13 + 16 * i, s, size, TONE[t.tone], style='SemiBold' if big else 'Medium',
                  **style)
-        halo(d, x, top + 12 + 15 * (len(lines) - 1) + lead, amount(t.maf), number, TONE[t.tone],
+        halo(d, x, top + 13 + 16 * (len(lines) - 1) + lead, amount(t.maf), number, TONE[t.tone],
              style='Bold', **style)
 
 
@@ -121,8 +123,8 @@ def draw_places(d):
     for name, side in CITIES.items():
         x, y = page.to_points((cities[name].x, cities[name].y))
         dx, dy, justify = {'left': (-7, 4, 'right'), 'right': (7, 4, 'left'), 'above': (0, -7, 'center'),
-                           'below': (0, 15, 'center')}[side]
-        halo(d, x + dx, y + dy, name, 13, 'Ink', font='Baskerville', style='Italic', justify=justify)
+                           'below': (0, 16, 'center')}[side]
+        halo(d, x + dx, y + dy, name, 14.5, 'Ink', font='Baskerville', style='Italic', justify=justify)
 
 
 def rect(x0, y0, x1, y1):
@@ -130,21 +132,21 @@ def rect(x0, y0, x1, y1):
 
 
 def heading(d, x, y, s):
-    d.label(x, y, s, 11.5, 'Ink', style='Bold', tracking=110)
+    d.label(x, y, s, 13, 'Ink', style='Bold', tracking=90)
 
 
 def draw_key(d, x, y):
-    d.label(x, y, 'Each sample is as wide as 1 million acre-feet a year.', 11.5, 'Ink')
+    d.label(x, y, 'Each sample is as wide as 1 million acre-feet a year.', 13, 'Ink')
     rows = (('Water in the river', 'Water'), ('Taken for use', 'Use'), ('Lost to the air', 'Air'),
             ('Drawn from storage, or moved between rivers', 'Storage'),
             ('Not explained by the records', 'Unexplained'))
     for i, (name, color) in enumerate(rows):
-        yy = y + 20 + i * 18
+        yy = y + 20 + i * 19
         if color == 'Air':
             d.shape(plume(shapely.LineString([(x, yy), (x + 42, yy)]), MAF), 'Key air', 'Air')
         else:
             d.shape(rect(x, yy - MAF / 2, x + 44, yy + MAF / 2), f'Key {name}', color)
-        d.label(x + 58, yy + 4.3, name, 12.5, style='Medium')
+        d.label(x + 58, yy + 4.6, name, 13.5, style='Medium')
 
 
 def draw_promise(d, x, y, wide):
@@ -153,18 +155,18 @@ def draw_promise(d, x, y, wide):
             ('The river before any use, average of 1906–2025', 14.6, 'Water'),
             ('The river before any use, average of 2006–2025', 12.7, 'Water'))
     for i, (name, maf, color) in enumerate(rows):
-        yy = y + 19 + i * 33
-        d.label(x, yy, name, 11.5)
+        yy = y + 20 + i * 34
+        d.label(x, yy, name, 13)
         d.shape(rect(x, yy + 5, x + (wide - 36) * maf / 16.5, yy + 5 + MAF), name, color)
-        d.label(x + (wide - 36) * maf / 16.5 + 6, yy + 15, f'{maf:.1f}', 13, style='Bold')
+        d.label(x + (wide - 36) * maf / 16.5 + 6, yy + 15, f'{maf:.1f}', 14, style='Bold')
 
 
 def draw_storage(d, x, y, wide, tall):
     """The two lakes as areas, one on the other: what paid for the difference."""
     s = pd.read_csv(LEDGER / 'output/storage.csv')
     heading(d, x, y, 'WATER IN LAKE POWELL AND LAKE MEAD')
-    d.label(x, y + 15, 'Million acre-feet on the first day of each month, 2006 to January 2026', 11.5)
-    top, base, left, right = y + 34, y + 34 + tall, x + 22, x + wide - 34
+    d.label(x, y + 17, 'Million acre-feet on the first day of each month, 2006 to January 2026', 13)
+    base, left, right = y + 36 + tall, x + 22, x + wide - 36
     px = np.linspace(left, right, len(s))
     total = (s.powell + s.mead).to_numpy()
     unit = tall / 30
@@ -177,17 +179,17 @@ def draw_storage(d, x, y, wide, tall):
         d.props(d.stroke(f'M{left} {base - v * unit}L{right} {base - v * unit}', f'{v}', 'Soft ink', .4),
                 opacity=45)
     for v in (0, 10, 20, 30):
-        d.label(left - 5, base - v * unit + 3.5, str(v), 10, 'Soft ink', justify='right')
+        d.label(left - 5, base - v * unit + 4, str(v), 12, 'Soft ink', justify='right')
     d.shape(area(np.zeros(len(s)), s.mead.to_numpy()), 'Lake Mead', 'Storage deep')
     d.shape(area(s.mead.to_numpy(), total), 'Lake Powell', 'Storage')
-    d.label(left + 12, base - 9, 'Lake Mead', 12, 'White', style='SemiBold')
-    d.label(left + 12, base - s.mead[6] * unit - 9, 'Lake Powell', 12, 'Ink', style='SemiBold')
+    d.label(left + 12, base - 9, 'Lake Mead', 13, 'White', style='SemiBold')
+    d.label(left + 12, base - s.mead[6] * unit - 9, 'Lake Powell', 13, 'Ink', style='SemiBold')
     for year in (2006, 2010, 2015, 2020, 2026):
         i = (year - 2006) * 12
         d.stroke(f'M{px[i]:.1f} {base}v4', f'{year}', 'Soft ink', .6)
-        d.label(px[i], base + 14, str(year), 10, 'Soft ink', justify='center')
-    d.label(right + 5, base - total[-1] * unit + 4.5, f'{total[-1]:.1f}', 13, style='Bold')
-    d.label(left + 2, base - total[0] * unit - 5, f'{total[0]:.1f}', 13, style='Bold')
+        d.label(px[i], base + 16, str(year), 12, 'Soft ink', justify='center')
+    d.label(right + 5, base - total[-1] * unit + 4.5, f'{total[-1]:.1f}', 14, style='Bold')
+    d.label(left + 2, base - total[0] * unit - 5, f'{total[0]:.1f}', 14, style='Bold')
 
 
 def draw_panel(d):
@@ -196,14 +198,15 @@ def draw_panel(d):
     d.shadow(translate(g, 2.5, 3.2), 'Panel shadow', 18)
     d.shape(path_d(g), 'Panel', 'Panel')
     x, wide = x0 + 22, x1 - x0 - 44
-    draw_key(d, x, y0 + 30)
-    draw_promise(d, x, y0 + 156, wide)
-    draw_storage(d, x, y0 + 288, wide, 82)
-    credit = ('Water: U.S. Bureau of Reclamation use reports (2006–2025, draft), natural flow and storage;',
-              'U.S. Geological Survey gauges. Rivers: HydroRIVERS. Relief: Copernicus DEM.',
-              'Base map: Natural Earth. After Charles Joseph Minard, 1869. Map by Edward Copony.')
+    draw_key(d, x, y0 + 28)
+    draw_promise(d, x, y0 + 157, wide)
+    draw_storage(d, x, y0 + 293, wide, 78)
+    credit = ('Water: U.S. Bureau of Reclamation use reports (2006–2025, draft), natural flow',
+              'and storage; U.S. Geological Survey gauges. Rivers: HydroRIVERS. Relief:',
+              'Copernicus DEM. Base map: Natural Earth. After Charles Joseph Minard, 1869.',
+              'Map by Edward Copony.')
     for i, s in enumerate(credit):
-        d.label(x, y1 - 39 + i * 11, s, 8.6, 'Soft ink')
+        d.label(x, y1 - 54 + i * 12.5, s, 10, 'Soft ink')
 
 
 def draw(stem):
@@ -249,7 +252,7 @@ def draw(stem):
     for g in read['gauges'].itertuples():
         x, y = g.geometry.centroid.x, g.geometry.centroid.y
         dx, dy = {'Lees Ferry': (-24, 24), 'Hoover Dam': (-10, 30)}[g.name]
-        d.label(x + dx, y + dy, g.name, 12, 'White', style='SemiBold', justify='center')
+        d.label(x + dx, y + dy, g.name, 13, 'White', style='SemiBold', justify='center')
         d.label(x + dx, y + dy + 19, f'{g.maf:.1f}', 19, 'White', style='Bold', justify='center')
 
     d.layer('Title')
@@ -261,10 +264,10 @@ def draw(stem):
 
     y = 392
     for title, lines in NOTES:
-        halo(d, 62, y, title, 11.5, 'Ink', style='Bold', tracking=110)
+        halo(d, 62, y, title, 13, 'Ink', style='Bold', tracking=90)
         for i, s in enumerate(lines):
-            halo(d, 62, y + 17 + i * 15, s, 12.5, 'Ink', style='Medium')
-        y += 17 + len(lines) * 15 + 12
+            halo(d, 62, y + 18 + i * 17, s, 14, 'Ink', style='Medium')
+        y += 18 + len(lines) * 17 + 14
 
     d.layer('Panel')
     draw_panel(d)
