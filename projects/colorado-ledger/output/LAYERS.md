@@ -33,3 +33,10 @@
 - **Source**, **Processing**: As `ledger.csv`. Also the two gauges, `gila_use` (use in the Gila basin without Colorado River water) and `natural_lees_ferry`.
 - **Rationale**: Made 2026-12-22, so that a change of period needs no new work.
 - **Facts** *(measured 2026-12-22 with pandas)*: 20 rows, 48 columns.
+
+## band-draft.png
+- **Role**: First draft of the Minard band, to judge the form. Not the finished sheet.
+- **Source**: `ledger.csv`; the course of the rivers from HydroRIVERS (`$HYDROSHEDS_DIR`); states, countries and ocean from Natural Earth (`$NATURAL_EARTH_DIR`).
+- **Processing**: `draft.py`. 1 MAF a year is 10 km of band width. The course is rounded (55 km), because the true bends are tighter than the band; the thin line is the true river. An offtake leaves on one bank and the other bank stays; the band then returns to the river in about 90 km. Natural flow grows evenly along each headwater river. Offtakes are near their true places, set by hand; the uses of the Upper Basin have no single place. The small gains and losses near Yuma, 0.02 MAF together, have no ribbon.
+- **Rationale**: Made 2026-12-22. Period 2006–2025 and Upper Basin use by river are decisions of the user. Projection: Albers with its center on 111° W, not EPSG:5070, which tilts the basin and cut off labels. No ghost band: 16.5 MAF is water before use, but the band has the Upper Basin use taken out, so the two do not compare; bars on the scale of the band show it instead. The unexplained loss has its own grey ribbon.
+- **Facts** *(measured 2026-12-22)*: 2040x2640 px @ 120 ppi, 17 x 22 in.

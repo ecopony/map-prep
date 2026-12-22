@@ -204,16 +204,22 @@ name = "colorado-ledger"
 version = "0.1.0"
 source = { virtual = "projects/colorado-ledger" }
 dependencies = [
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "matplotlib", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "pandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "python-calamine", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
     { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "scipy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "geopandas" },
+    { name = "matplotlib" },
     { name = "pandas" },
     { name = "python-calamine" },
     { name = "python-dotenv" },
+    { name = "scipy" },
 ]
 
 [[package]]
