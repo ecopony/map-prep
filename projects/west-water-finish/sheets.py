@@ -22,6 +22,11 @@ W, H, M = 1584, 1224, 52  # 22 x 17 in, twice the finished sheet
 TOP = 96
 PRISM = "PRISM Climate Group, Oregon State University."
 CREDIT = "Base map: Natural Earth. Map by Edward Copony."
+HYDRORIVERS = "HydroRIVERS, Lehner & Grill (2013), hydrosheds.org."
+# For each sheet with hillshade. The Copernicus license asks for this notice word for word.
+RELIEF_CREDIT = ("Relief: produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and "
+                 "© Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the "
+                 "European Union and ESA; all rights reserved.")
 
 # One entry per sheet. Colors and text follow the finished map.
 # bands: driest to wettest. key: "breaks" puts values under the gaps, "ranges"
@@ -111,7 +116,7 @@ MAPS = {
                    "water. The lower Mississippi carries more than thirty times."),
             (1068, "Flow is a modeled average for 1971–2000, not a gauge\n"
                    "record. Only large rivers are shown.")),
-        "credit": f"River flow: HydroRIVERS, Lehner & Grill (2013), hydrosheds.org. {CREDIT}",
+        "credit": f"River flow: {HYDRORIVERS} {CREDIT}",
     },
     # No classes: reservoirs.py draws this sheet. "layer" only gives it the same land.
     "reservoirs": {
@@ -133,7 +138,7 @@ MAPS = {
                    "one-seventh is. The five largest reservoirs are all\n"
                    "west of the meridian.")),
         "credit": "Storage and purposes: National Inventory of Dams. Reclamation "
-                  f"reservoirs: Bureau of Reclamation. Rivers: HydroRIVERS. {CREDIT}",
+                  f"reservoirs: Bureau of Reclamation. Rivers: {HYDRORIVERS} {CREDIT}",
     },
 }
 
