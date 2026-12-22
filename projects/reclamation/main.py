@@ -35,6 +35,21 @@ MAIN_MILES = 25     # a named canal this long in total is a main canal
 OTHER_STORAGE = 1e5  # acre-feet: the floor for the reservoirs of other owners
 SAME_LAKE = 60000    # metres: records this near with the same storage are one reservoir
 LOW_FT, LOW_AF = 45, 2.5e5   # lower and larger than this: a natural lake
+TWIN = 5000          # metres: records this near with storage within TWIN_SHARE are one lake
+TWIN_SHARE = 0.01
+
+# Reservoirs that store water for irrigation, where the inventory does not list it.
+IRRIGATION = {
+    'ID00274': 'American Falls: usbr.gov/pn/programs/ea/idaho/americanfalls/finalea.pdf',
+    'OR00276': 'Wickiup: usbr.gov/projects/index.php?id=91',
+    'MT00576': 'Yellowtail: authorized purposes, usbr.gov/gp/mtao/yellowtail',
+    'AZ10308': 'Bartlett: usbr.gov/lc/phoenix/AZ100/1930/topstory.html',
+    'AZ82929': 'New Waddell: usbr.gov/lc/phoenix/projects/waddelldamproj.html',
+    'ID00044': 'Salmon Falls: history.idaho.gov, National Register form 09000328',
+    'TX03823': 'Livingston: twdb.texas.gov/surfacewater/rivers/reservoirs/livingston',
+}
+# Second dams that no rule finds: the id, and the lake that already has a ring.
+SECOND_DAM = {'SC82201': 'St. Stephen, on Lake Moultrie (Pinopolis Dam, SC01076)'}
 
 
 def fetch(usbr, nid):
@@ -73,10 +88,36 @@ def key(name):
     return re.sub(r'[^a-z0-9]+', ' ', name).strip()
 
 
+def inventory(nid):
+    """The National Inventory of Dams, each record with the purposes of its whole NID ID.
+
+    The records of one id do not always agree: Minidoka Dam has no irrigation, its dike has.
+    """
+    t = pd.read_csv(nid / 'nation' / 'nation.csv', skiprows=1, low_memory=False)
+    every = t.dropna(subset=['Purposes']).groupby('NID ID').Purposes.agg(
+        lambda s: ';'.join(dict.fromkeys(';'.join(s).split(';'))))
+    t['Purposes'] = t['NID ID'].map(every)
+    return t
+
+
+def irrigates(g):
+    return g.purposes.fillna('').str.contains('Irrigation') | g.nid_id.isin(IRRIGATION)
+
+
+def one_per_lake(g, near, share):
+    """Keep the first of the records nearer than `near` with storage within `share`."""
+    keep = []
+    for i, r in g.iterrows():
+        if not any(abs(r.storage_af - g.storage_af[j]) <= share * g.storage_af[j]
+                   and r.geometry.distance(g.geometry[j]) <= near for j in keep):
+            keep.append(i)
+    return g.loc[keep]
+
+
 def reservoirs(usbr, nid):
     """Reclamation dams that hold a reservoir, with its storage from the inventory."""
     dams = pages(usbr / 'ReclamationDams').to_crs(CRS)
-    table = pd.read_csv(nid / 'nation' / 'nation.csv', skiprows=1, low_memory=False)
+    table = inventory(nid)
     table = table[table.Longitude.between(-126, -95) & (table.Latitude > 25)]
     inv = gpd.GeoDataFrame(table, geometry=gpd.points_from_xy(table.Longitude, table.Latitude),
                            crs=4326).to_crs(CRS)
@@ -102,11 +143,13 @@ def reservoirs(usbr, nid):
     dams.loc[dike, 'storage_af'] = np.nan
     dams = dams.sort_values('height_ft', ascending=False)
     dams.loc[dams.storage_af.notna() & dams.duplicated('nid_id'), 'storage_af'] = np.nan
-    out = dams[dams.storage_af >= MIN_STORAGE].sort_values('storage_af', ascending=False)
+    out = dams[dams.storage_af >= MIN_STORAGE].reset_index(drop=True)
+    # Two dams on one lake with an id each (Deer Flat): the highest stays.
+    out = one_per_lake(out, SAME_LAKE, 0).sort_values('storage_af', ascending=False)
     out = out.rename(columns={'assetname': 'dam', 'assettype': 'dam_type',
                               'usbrproject': 'project'})
     out['storage_maf'] = (out.storage_af / 1e6).round(3)
-    out['irrigation'] = out.purposes.fillna('').str.contains('Irrigation')
+    out['irrigation'] = irrigates(out)
     out['year'] = pd.to_datetime(out.constructionyear, unit='ms', errors='coerce').dt.year
     return out[['dam', 'dam_type', 'project', 'year', 'nid_id', 'height_ft', 'purpose',
                 'purposes', 'irrigation', 'storage_af',
@@ -115,11 +158,18 @@ def reservoirs(usbr, nid):
 
 def other_reservoirs(nid, taken):
     """Large reservoirs of all other owners, one point for each reservoir."""
-    t = pd.read_csv(nid / 'nation' / 'nation.csv', skiprows=1, low_memory=False)
+    t = inventory(nid)
     t = t[t.Latitude.between(24, 50) & t.Longitude.between(-125, -66)]
+    # Mine tailings are in the inventory as dams, but they hold no water to use.
+    t = t[t.Purposes.fillna('') != 'Tailings']
+    # Where normal storage is blank (Hetch Hetchy, Diamond Valley, Castaic) the maximum takes
+    # its place, but not for a dry flood dam or a low dam on a natural lake.
+    normal = t['Normal Storage (Acre-Ft)']
+    usable = (t.Purposes.fillna('') != 'Flood Risk Reduction') & (t['NID Height (Ft)'] >= LOW_FT)
+    t['Normal Storage (Acre-Ft)'] = normal.fillna(t['NID Storage (Acre-Ft)'].where(usable))
     t = t[t['Normal Storage (Acre-Ft)'] >= OTHER_STORAGE]
     ours = t['Owner Names'].fillna('').str.contains('RECLAMATION|USBR', case=False)
-    t = t[~ours & ~t['NID ID'].isin(taken)]
+    t = t[~ours & ~t['NID ID'].isin(taken) & ~t['NID ID'].isin(SECOND_DAM)]
     # The inventory repeats the storage of a reservoir on each of its dikes and saddle
     # dams, with the same id or with a new one. The highest structure is the dam.
     t = t.assign(length=t['Dam Name'].str.len()).sort_values(
@@ -143,7 +193,8 @@ def other_reservoirs(nid, taken):
                           'NID ID': 'nid_id', 'NID Height (Ft)': 'height_ft',
                           'Normal Storage (Acre-Ft)': 'storage_af'})
     g['storage_maf'] = (g.storage_af / 1e6).round(3)
-    g['irrigation'] = g.purposes.fillna('').str.contains('Irrigation')
+    g['irrigation'] = irrigates(g)
+    g = one_per_lake(g, TWIN, TWIN_SHARE)
     return g.sort_values('storage_af', ascending=False)[
         ['dam', 'lake', 'state', 'owner_type', 'purpose', 'purposes', 'irrigation', 'nid_id',
          'height_ft',

@@ -1,9 +1,8 @@
 """Reservoirs: each large reservoir of the lower 48 as a ring, by how much water it holds.
 
 Like rivers.py the sheet has no classes: one sheet of land with hillshade and faint rivers,
-and on it a ring for each reservoir. Two versions, by the "by" of the sheet: by purpose
-(blue if irrigation is one of the purposes of the reservoir, grey if not), which is map 5,
-and by owner (blue for the Bureau of Reclamation, grey for all other owners). Reads reclamation.gpkg, made by projects/reclamation, and rivers.gpkg.
+and on it a ring for each reservoir: blue if irrigation is one of its purposes, grey if not.
+Reads reclamation.gpkg, made by projects/reclamation, and rivers.gpkg.
 The canals in reclamation.gpkg are not drawn: at this scale they were lost below the rings.
 """
 import os
@@ -69,20 +68,20 @@ def rivers(geo):
     return out
 
 
-def ring(d, x, y, r, name, ours=True):
-    """A reservoir: blue for Reclamation, grey for all other owners."""
+def ring(d, x, y, r, name, blue=True):
+    """A reservoir: blue if it stores water for irrigation, grey if not."""
     disc = shapely.Point(x, y).buffer(r, quad_segs=24)
-    fill, line, tint, weight = (('Water', 'Blue', 26, 1.7) if ours
+    fill, line, tint, weight = (('Water', 'Blue', 26, 1.7) if blue
                                 else ('Grey', 'Grey', 16, 1.1))
     d.multiply(d.shape(path_d(disc, 0), f'{name} water', fill), tint)
     d.stroke(path_d(disc, 0), f'{name} ring', line, weight)
 
 
-def lakes_of(geo, by):
+def lakes_of(geo):
     """The two layers by name, each with `blue`: what the sheet shows in blue."""
     out = {layer: read(layer, geo) for layer in ('reservoirs', 'other_reservoirs')}
-    for layer, g in out.items():
-        g['blue'] = g.irrigation.astype(bool) if by == 'purpose' else layer == 'reservoirs'
+    for g in out.values():
+        g['blue'] = g.irrigation.astype(bool)
     return out
 
 
@@ -119,7 +118,7 @@ def draw_key(d, look, words):
         d.stroke(f'M{x0 + RADIUS} {top}H{x0 + 2 * RADIUS + 14}', f'Key {maf} leader', 'Ink', 0.6)
         d.label(x0 + 2 * RADIUS + 20, top + 5, f'{maf}  {name}'.strip(), 15)
     x1 = x0 + 430
-    ring(d, x1 + 23, 1043, 10, 'Key Reclamation')
+    ring(d, x1 + 23, 1043, 10, 'Key irrigation')
     d.label(x1 + 58, 1048, words[0], 15)
     ring(d, x1 + 23, 1077, 10, 'Key other', False)
     d.label(x1 + 58, 1082, words[1], 15)
@@ -132,8 +131,7 @@ def draw_key(d, look, words):
 LOOK = {
     'title': ('RESERVOIRS', 'Blue'),
     'tracking': (15, 190),
-    'key': {'owner': ('Bureau of Reclamation', 'All other owners'),
-            'purpose': ('Stores water for irrigation', 'Other purposes only')},
+    'key': ('Stores water for irrigation', 'Other purposes only'),
     'meridian': (1.8, 70),
 }
 
@@ -142,7 +140,7 @@ def illustrated_sheet(slug, stem):
     sheet = MAPS[slug]
     geo = geometry(sheet['layer'], 1)
     land, lakes = geo['land'], geo['lakes']
-    d = Drawing(f"{sheet['title'][0].title()} by {sheet['by']}, illustrated", W, H,
+    d = Drawing(f"{sheet['title'][0].title()}, illustrated", W, H,
                 {**illustrated.COLORS, 'Land': '#EFE2C6', 'State': '#FFFAEE',
                  'River': '#7FA3B5', 'Water': '#1B5A80', 'Grey': '#6A655C'})
     base(d, geo, reach=34)
@@ -169,8 +167,7 @@ def illustrated_sheet(slug, stem):
                     opacity=75)
         d.shape(path_d(lakes), 'Lakes', 'Lake')
 
-        by = sheet['by']
-        waters = lakes_of(geo, by)
+        waters = lakes_of(geo)
         draw_rings(d, waters)
 
         d.layer('Lines')
@@ -189,7 +186,7 @@ def illustrated_sheet(slug, stem):
         d.label(W / 2, 116, sheet['subtitle'].upper(), size, 'Ink', None, 'SemiBold', 'center', tracking)
         for y, s in sheet['notes']:
             d.label(58, y, s, 17)
-        draw_key(d, LOOK['meridian'], LOOK['key'][by])
+        draw_key(d, LOOK['meridian'], LOOK['key'])
         source, rest = sheet['credit'].split(' Base map: ')
         d.label(KEY_X, 1178, source, 11.5)
         d.label(KEY_X, 1194, f'Base map: {rest}', 11.5)
