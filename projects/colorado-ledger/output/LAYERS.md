@@ -64,13 +64,13 @@
 
 ## Base map in RustGIS (not in this directory)
 - **Files**: project `~/geospatial-projects/WaterInTheWestColorado.rgis`. It reads copies in `~/geospatial-resources/water-in-the-west/output/`: `colorado_basemap.gpkg`, `colorado_elevation.tif`, `colorado_band.gpkg` (hidden guide). Copy the files again after a new run, then use `layer.reloadData`. Exports there: `colorado_basemap_rustgis.svg` and `.png`, 300 dpi.
-- **Relief**: `elevation.tif` 3 times as grey Shaded Relief, balanced, multiply, sun 315/45, `sky` 0.9, `ambient` 0.35, sun `#FFFAF0`, shadow `#989CB0`. This replaces the 12 files of the article: its windows of 10, 20 and 50 cells become a Gaussian of window / sqrt(12).
+- **Relief**: `elevation.tif` 3 times as grey Shaded Relief, balanced, multiply, sun 315/45, `sky` 0.9, `ambient` 0.35, sun `#FFFAF0`, shadow `#88A5C6`. The user found the first version (detail not generalized, shadow `#989CB0`) too rough and too purple on the finished sheet. A purer blue (`#8DB0C4`) turns green on the tan land, because the layers multiply. This replaces the 12 files of the article: its windows of 10, 20 and 50 cells are a Gaussian of window / sqrt(12), which gave the first settings; the present ones are smoother.
 
 | Layer | `generalize` | `zFactor` | `shadow` | Transparency |
 |---|---|---|---|---|
-| Relief detail | 0 | 4 | 0.35 | 15 |
-| Relief middle | 1,700 m | 6 | 0.2 | 15 |
-| Relief broad | 4,300 m | 8 | 0 | 20 |
+| Relief detail | 900 m | 4 | 0.15 | 35 |
+| Relief middle | 2,400 m | 6 | 0.1 | 15 |
+| Relief broad | 6,000 m | 8 | 0 | 20 |
 
 - **Page**: layout "Colorado base map", 431.8 x 558.8 mm portrait, one frame on the full page. The frame has the scale 2,897,510, not the 2,900,000 of `page.py`: RustGIS drew the page 0.086% too small at 2,900,000.
 - **Traps**: a six-digit color keeps a polygon partly transparent; give eight digits (`#CBDAD6FF`). RustGIS calculates the sky light in the background; export only when `view_map` gives no notice about it.
