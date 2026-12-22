@@ -2,7 +2,7 @@
 
 **Map**: Water in the American West, Act II, map 6: The River That Doesn't Reach the Sea, a Minard band of the Colorado River. The band width is `running_maf`.
 **Script**: `main.py` (branch `colorado-ledger`, 2026-12-22)
-**Overview**: One table of the gains and losses of the Colorado River from the headwaters to the delta, as the average of 2006–2025 in million acre-feet (MAF) a year. It has no geometry yet. The two CSV files are tracked, because they are the data of the map.
+**Overview**: One table of the gains and losses of the Colorado River from the headwaters to the delta, as the average of 2006–2025 in million acre-feet (MAF) a year. The two CSV files are tracked, because they are the data of the map. `band.py` turns the ledger into shapes and `basemap.py` cuts the context layers; RustGIS draws the base map and VectorCraft the band. All shapes use the page in `page.py`: 17 x 22 in at 1:2,900,000, EPSG:26912.
 
 ## ledger.csv
 - **Role**: The spine of the map. One row for each gain or loss in river order. The band has the width `running_maf` after the row.
@@ -34,9 +34,23 @@
 - **Rationale**: Made 2026-12-22, so that a change of period needs no new work.
 - **Facts** *(measured 2026-12-22 with pandas)*: 20 rows, 48 columns.
 
-## band-draft.png
-- **Role**: First draft of the Minard band, to judge the form. Not the finished sheet.
-- **Source**: `ledger.csv`; the course of the rivers from HydroRIVERS (`$HYDROSHEDS_DIR`); states, countries and ocean from Natural Earth (`$NATURAL_EARTH_DIR`).
-- **Processing**: `draft.py`. 1 MAF a year is 10 km of band width. The course is rounded (55 km), because the true bends are tighter than the band; the thin line is the true river. An offtake leaves on one bank and the other bank stays; the band then returns to the river in about 90 km. Natural flow grows evenly along each headwater river. Offtakes are near their true places, set by hand; the uses of the Upper Basin have no single place. The small gains and losses near Yuma, 0.02 MAF together, have no ribbon.
-- **Rationale**: Made 2026-12-22. Period 2006–2025 and Upper Basin use by river are decisions of the user. Projection: Albers with its center on 111° W, not EPSG:5070, which tilts the basin and cut off labels. No ghost band: 16.5 MAF is water before use, but the band has the Upper Basin use taken out, so the two do not compare; bars on the scale of the band show it instead. The unexplained loss has its own grey ribbon.
-- **Facts** *(measured 2026-12-22)*: 2040x2640 px @ 120 ppi, 17 x 22 in.
+## band.gpkg
+- **Role**: The Minard band as exact shapes for the VectorCraft finish. In RustGIS it is only a guide.
+- **Source**: `ledger.csv`; the course of the rivers from HydroRIVERS (`$HYDROSHEDS_DIR`).
+- **Processing**: `band.py`. 1 MAF a year is 10 km of width. The course is rounded (55 km), because the true bends are tighter than the band. An offtake leaves on one bank and the other bank stays; the band then returns to the river in about 90 km. Natural flow grows evenly along each headwater river. Offtakes are near their true places, set by hand; the uses of the Upper Basin have no single place. The small gains and losses near Yuma, 0.02 MAF together, have no ribbon. The script stops if the band does not end at zero.
+- **Rationale**: Made 2026-12-22. Period 2006–2025, Upper Basin use by river and the form are decisions of the user, from a matplotlib draft (`band-draft.png`, in the history of the branch). The user did not want matplotlib in the final version: "i want a rust step for all of the basemap/context data. then we'll use vectorcraft to get the minard action on it". Not EPSG:5070, which tilts the basin. No ghost band: 16.5 MAF is water before use, but the band has the Upper Basin use taken out, so the two do not compare.
+- **Facts** *(measured 2026-12-22 with geopandas)*: EPSG:26912. `band` 4 polygons (`name`, `kind`, `maf`); `ribbons` 55 polygons (`kind`: use, evaporation, storage, unexplained; an evaporation ribbon is 8 pieces with `opacity`); `gauges` 2 lines (Lees Ferry 8.70, Hoover Dam 8.96); `labels` 34 points (`text`, `maf`, `ha`, `va`, `tone`). `kind` and `opacity` are in `band` and `ribbons`.
+
+## basemap.gpkg
+- **Role**: Context for the RustGIS base map: `ocean`, `states`, `mexico`, `border`, `lakes`, `rivers`, `cities`.
+- **Source**: Natural Earth 10m (cities 50m) (`$NATURAL_EARTH_DIR`, public domain); HydroRIVERS.
+- **Processing**: `basemap.py`. Cut to the page and 60 km more. `rivers` has a basin of 4,000 km2 or more; `colorado` is true for the Colorado system. `border` is where the states and Mexico touch, without the coast.
+- **Rationale**: Made 2026-12-22, so that RustGIS has small layers in the projection of the page.
+- **Facts** *(measured 2026-12-22 with geopandas)*: EPSG:26912; ocean 1, states 13, mexico 3, border 1, lakes 29, rivers 6,674 (2,603 in the Colorado system), cities 9 (Los Angeles is past the edge of the page).
+
+## relief.tif
+- **Role**: Hillshade under the base map.
+- **Source**: `relief_cop90_hillshade.tif` from [rainfall](../../rainfall/output/LAYERS.md) (`$RELIEF_COP90_TIF`).
+- **Processing**: `basemap.py`. Bilinear to EPSG:26912, 300 m cells (about 245 pixels an inch on the page).
+- **Rationale**: Made 2026-12-22. The 3 km relief of the national sheets is too coarse for this scale.
+- **Facts** *(measured 2026-12-22 with rasterio)*: 5801 x 4574 cells, uint8, 1 band, 20 MB.

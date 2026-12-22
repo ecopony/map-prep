@@ -1,16 +1,15 @@
-"""A draft of the Minard band (map 6): the ledger as a band along the Colorado River.
+"""The Minard band of the Colorado River (map 6): the shapes, not a picture.
 
-    uv run draft.py
+    uv run band.py
 
-Reads output/ledger.csv, HydroRIVERS (HYDROSHEDS_DIR) and Natural Earth (NATURAL_EARTH_DIR)
-and writes output/band-draft.png. The finished sheet comes later, in west-water-finish.
+Reads output/ledger.csv and HydroRIVERS (HYDROSHEDS_DIR) and writes output/band.gpkg, in the
+projection of page.py: `band`, `ribbons`, `gauges` and `labels`. VectorCraft draws them.
 """
 import os
 from pathlib import Path
 
 import dotenv
 import geopandas as gpd
-import matplotlib
 import numpy as np
 import pandas as pd
 from pyproj import Transformer
@@ -18,30 +17,22 @@ from scipy.ndimage import gaussian_filter1d
 from shapely import LineString, MultiPoint, Point, box, unary_union
 from shapely.ops import linemerge
 
-matplotlib.use('Agg')
-import matplotlib.patheffects as pe  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
+import page
 
 dotenv.load_dotenv(dotenv.find_dotenv())
 HERE = Path(__file__).parent
 
-# Upright on the basin. EPSG:5070, the projection of the national sheets, tilts it by 14 degrees.
-CRS = '+proj=aea +lat_1=31 +lat_2=43 +lat_0=37 +lon_0=-111 +datum=NAD83 +units=m'
 KM = 10.0         # kilometres of band width for one million acre-feet a year
 SMOOTH = 55       # kilometres: how much the course of the river is rounded
 DRIFT = 90        # kilometres in which the band returns to the river after an offtake
-SHEET = (17, 22)  # inches
-CENTER, SCALE = (-30e3, 45e3), 73e3  # metres: middle of the sheet, and one inch
-
-LAND, NEIGHBOR, SEA, STATE = '#EFE2C6', '#F2E8D6', '#CBDAD6', '#FFFAEE'
-WATER, USE, AIR, STORED, UNKNOWN = '#1B5A80', '#C0692E', '#7C9FAD', '#5E9DBF', '#9A9084'
-INK, SOFT = '#33241A', '#6B5A4A'
-SANS, SERIF = 'Avenir Next', 'Baskerville'
+# What a ribbon is.
+WATER, USE, AIR, STORED, UNKNOWN = 'water', 'use', 'evaporation', 'storage', 'unexplained'
+INK, SOFT = 'ink', 'soft'
 
 SOURCES = {'colorado': (-105.85, 40.22), 'green': (-109.9, 43.25), 'san_juan': (-106.95, 37.25),
            'gunnison': (-106.85, 38.66), 'virgin': (-112.9, 37.2),
            'little_colorado': (-109.4, 34.4), 'gila': (-108.3, 33.1)}
-project = Transformer.from_crs(4326, CRS, always_xy=True).transform
+project = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
 
 
 def at(lon, lat):
@@ -52,7 +43,7 @@ def courses(folder):
     """The line of each river from its source to the sea."""
     path = Path(folder) / 'HydroRIVERS_v10_na/HydroRIVERS_v10_na_shp/HydroRIVERS_v10_na.shp'
     g = gpd.read_file(path, bbox=(-117, 31, -104.5, 44), columns=['HYRIV_ID', 'NEXT_DOWN', 'UPLAND_SKM'],
-                      where='UPLAND_SKM >= 150').set_index('HYRIV_ID').to_crs(CRS)
+                      where='UPLAND_SKM >= 150').set_index('HYRIV_ID').to_crs(page.CRS)
     lines = {}
     for name, source in SOURCES.items():
         i, ids = g.distance(Point(at(*source))).idxmin(), []
@@ -81,7 +72,7 @@ class Band:
         return int(np.linalg.norm(self.p - at(*lonlat), axis=1).argmin())
 
     def place(self, i):
-        return Transformer.from_crs(CRS, 4326, always_xy=True).transform(*self.p[i])
+        return Transformer.from_crs(page.CRS, 4326, always_xy=True).transform(*self.p[i])
 
     def grow(self, a, b, maf):
         """Gain (or lose) water evenly between two places."""
@@ -137,38 +128,16 @@ def main():
     lines = courses(os.environ['HYDROSHEDS_DIR'])
     raw = {k: np.array(v.coords) for k, v in lines.items()}
 
-    fig = plt.figure(figsize=SHEET, facecolor=SEA)
-    ax = fig.add_axes((0, 0, 1, 1))
-    half = np.array(SHEET) * SCALE / 2
-    ax.set(xlim=(CENTER[0] - half[0], CENTER[0] + half[0]),
-           ylim=(CENTER[1] - half[1], CENTER[1] + half[1]), aspect='equal')
-    ax.axis('off')
-    frame = box(CENTER[0] - half[0], CENTER[1] - half[1], CENTER[0] + half[0], CENTER[1] + half[1])
+    out = {'band': [], 'ribbons': [], 'gauges': [], 'labels': []}
 
-    def fill(shape, color, z, alpha=1.0, **kw):
-        gpd.GeoSeries([shape]).plot(ax=ax, color=color, zorder=z, alpha=alpha, linewidth=0, aspect=None, **kw)
+    def fill(shape, kind, z, alpha=1.0, name='', maf=None):
+        out['band' if z == 5 else 'ribbons'].append(
+            {'name': name, 'kind': kind, 'maf': maf, 'opacity': round(alpha, 2), 'geometry': shape})
 
-    ne = Path(os.environ['NATURAL_EARTH_DIR'])
-    countries = gpd.read_file(ne / 'Countries/ne_50m_admin_0_countries').to_crs(CRS)
-    states = gpd.read_file(ne / 'StatesProvinces/ne_50m_admin_1_states_provinces_lakes').to_crs(CRS)
-    us = states[(states.adm0_a3 == 'USA') & states.intersects(frame)]
-    ocean = gpd.read_file(ne / 'Ocean/ne_10m_ocean', bbox=(-125, 20, -95, 50)).to_crs(CRS)
-    countries[countries.ADM0_A3 == 'MEX'].plot(ax=ax, color=NEIGHBOR, zorder=1, aspect=None)
-    us.plot(ax=ax, color=LAND, edgecolor=STATE, linewidth=1.6, zorder=1.1, aspect=None)
-    ocean.plot(ax=ax, color=SEA, zorder=1.2, aspect=None)
-    usa = us.union_all()
-    gpd.GeoSeries([usa.boundary]).plot(ax=ax, color=INK, linewidth=.9, zorder=1.3, aspect=None)
-    gpd.GeoSeries(list(lines.values())).plot(ax=ax, color=WATER, linewidth=.7, alpha=.45, zorder=1.4, aspect=None)
-
-    def label(p, name, maf=None, ha='left', va='center', size=13, z=9, color=INK):
-        rows = [(row, 'medium', size) for row in name.split('\n')]
-        rows += [] if maf is None else [(f'{abs(maf) + 1e-6:.2f}', 'bold', size + 2)]
-        step = 15.5e3
-        top = p[1] + {'center': (len(rows) - 1) / 2, 'top': 0, 'bottom': len(rows) - 1}[va] * step
-        for k, (text, weight, points) in enumerate(rows):
-            t = ax.text(p[0], top - k * step, text, ha=ha, va='center', fontsize=points, family=SANS,
-                        weight=weight, color=color, zorder=z)
-            t.set_path_effects([pe.withStroke(linewidth=3.5, foreground=LAND)])
+    def label(p, name, maf=None, ha='left', va='center', size=13, color=INK):
+        # `p` is the end of the ribbon and a small gap; the finish sets the type there.
+        out['labels'].append({'text': name, 'maf': None if maf is None else abs(round(maf, 3)), 'ha': ha,
+                              'va': va, 'tone': color, 'geometry': Point(p)})
 
     def offtake(band, place, side, item, name, end, heading, color=USE, ha='left', gap=(12, 0),
                 va='center', pull=.45):
@@ -176,7 +145,7 @@ def main():
         maf = abs(sum(r[i] for i in item) if isinstance(item, (list, tuple)) else r[item])
         start, direction = band.take(place, side, maf)
         path = curve(start, direction, at(*end), unit(heading), pull)
-        fill(ribbon(path, maf), color, 4)
+        fill(ribbon(path, maf), color, 4, name=name, maf=maf)
         label(path[-1] + np.array(gap) * 1000, name, maf, ha, va)
 
     def evaporate(band, place, side, item, name, end, heading, ha='left', gap=(10, 0), va='center'):
@@ -185,7 +154,7 @@ def main():
         start, direction = band.take(place, side, maf)
         path = curve(start, direction, at(*end), unit(heading))
         for k in range(0, 56, 7):
-            fill(ribbon(path[k:k + 6], maf * (1 - k / 110)), AIR, 4, 1 - k / 160)
+            fill(ribbon(path[k:k + 6], maf * (1 - k / 110)), AIR, 4, 1 - k / 160, name, maf)
         label(path[-1] + np.array(gap) * 1000, name, maf, ha, va, color=SOFT)
 
     # The three rivers of the Upper Basin, each from its source to its meeting place.
@@ -222,13 +191,14 @@ def main():
     offtake(san_juan, (-107.5, 36.85), 1, 'export_san_juan', 'To the Rio Grande', (-106.6, 36.2), -20)
     offtake(san_juan, (-108.3, 36.75), 1, 'irrigation_san_juan', 'Farms along\nthe San Juan', (-107.65, 35.75), -60)
     offtake(san_juan, (-109.05, 37.1), 1, 'other_use_san_juan', 'Towns, power\nand other use', (-108.95, 36.05), -80, ha='center', gap=(0, -26))
-    fill(ribbon(moved, -r.moved_colorado), STORED, 4)
+    fill(ribbon(moved, -r.moved_colorado), STORED, 4, name='To the San Juan', maf=-r.moved_colorado)
 
     for band, i, side in ((green, meet_green, -1), (san_juan, meet_san_juan, 1)):
         maf = band.width[-1]
         end, direction = main_line.join(i, side, maf)
         tail = curve(band.p[-1], band.t[-1], end + direction * 6000, direction)
-        fill(unary_union([band.shape(), ribbon(tail, maf)]), WATER, 5)
+        fill(unary_union([band.shape(), ribbon(tail, maf)]), WATER, 5,
+             name='Green' if band is green else 'San Juan', maf=maf)
 
     ferry = main_line.near((-111.6, 36.87))
     main_line.grow(meet_green, ferry, r.natural_other + r.unexplained_lees_ferry)
@@ -236,7 +206,7 @@ def main():
     def pour(place, side, item, name, start, heading, ha, gap=(-12, 0), va='center'):
         end, direction = main_line.join(main_line.near(place), side, r[item])
         path = curve(at(*start), unit(heading), end + direction * 5000, direction)
-        fill(ribbon(path, r[item]), STORED, 6)
+        fill(ribbon(path, r[item]), STORED, 6, name=name, maf=r[item])
         label(at(*start) + np.array(gap) * 1000, name, r[item], ha, va)
 
     pour((-111.05, 37.1), -1, 'storage_upper', 'Drawn from storage,\nPowell and others', (-111.9, 38.0), -70,
@@ -250,7 +220,7 @@ def main():
     label(at(-111.85, 35.25), 'Grand Canyon springs\nand small rivers', r.canyon_springs + r.paria
           + r.little_colorado + r.unexplained_hoover, 'center', color=WATER)
     end, direction = main_line.join(hoover - 75, -1, r.virgin)
-    fill(ribbon(curve(at(-112.9, 37.3), unit(215), end, direction), r.virgin), WATER, 5)
+    fill(ribbon(curve(at(-112.9, 37.3), unit(215), end, direction), r.virgin), WATER, 5, name='Virgin', maf=r.virgin)
     label(at(-112.85, 37.42), 'Virgin River', r.virgin, 'center', 'bottom', color=WATER)
     pour(main_line.place(hoover - 50), -1, 'storage_mead', 'Drawn from storage,\nLake Mead', (-114.45, 37.35), -80,
          'center', (0, 10), 'bottom')
@@ -278,7 +248,7 @@ def main():
     offtake(main_line, (-114.8, 32.55), 1, 'mexico_bypass', 'Salty drain water to the\nSanta Clara wetland', (-114.3, 31.95), -40, gap=(8, -6))
     border = main_line.near((-114.8, 32.5))
     print('left in the band at the border:', round(main_line.width[border + 2], 3), 'MAF')
-    fill(main_line.shape(0, border), WATER, 5)
+    fill(main_line.shape(0, border), WATER, 5, name='Colorado')
     label(at(-115.35, 31.45), 'After Mexico, nothing\nis left in the ledger', 0, 'center')
 
     for lonlat, name, item, ha in (((-109.35, 42.45), 'Green River', 'natural_green', 'left'),
@@ -289,33 +259,18 @@ def main():
 
     for i, name in ((ferry, 'Lees Ferry'), (hoover, 'Hoover Dam')):
         a, b = main_line.point(i, main_line.edge(i, 1)), main_line.point(i, main_line.edge(i, -1))
-        ax.plot(*zip(a, b), color='white', lw=1.4, zorder=7)
+        out['gauges'].append({'name': name, 'maf': round(main_line.width[i], 2), 'geometry': LineString([a, b])})
         print(name, round(main_line.width[i], 2))
-        middle = (a + b) / 2 + main_line.t[i] * 34e3
-        for text, dy, points in ((name, 8e3, 12), (f'{main_line.width[i]:.1f}', -9e3, 18)):
-            ax.text(middle[0], middle[1] + dy, text, color='white', fontsize=points, weight='bold',
-                    family=SANS, ha='center', va='center', zorder=8)
 
-    ax.text(.05, .955, 'The River That Doesn’t Reach the Sea', transform=ax.transAxes, fontsize=36,
-            family=SERIF, weight='bold', color=INK, va='top', zorder=10)
-    ax.text(.05, .925, 'The Colorado River, drawn as wide as its water. Each gain and each\n'
-            'use, in million acre-feet a year. Average of 2006–2025.', transform=ax.transAxes, fontsize=16, family=SANS, color=INK,
-            va='top', linespacing=1.4, zorder=10)
-
-    # Inset: the promise and the river, on the scale of the band.
-    x, y = CENTER[0] + .14 * SHEET[0] * SCALE, CENTER[1] - .36 * SHEET[1] * SCALE
-    natural = pd.read_csv(HERE / 'output/ledger_by_year.csv').natural_lees_ferry.mean() / 1000
-    for k, (name, maf, color) in enumerate((('Promised: 1922 Compact and Mexico', 16.5, '#CDB58F'),
-                                            ('The river before any use, 1906–2025', 14.59, STORED),
-                                            ('The river before any use, 2006–2025', natural, WATER))):
-        fill(box(x, y - k * 46e3, x + maf * KM * 1000, y - k * 46e3 + 18e3), color, 8)
-        ax.text(x, y - k * 46e3 + 21e3, f'{name}: {maf:.1f}', fontsize=12.5, family=SANS, color=INK, zorder=9)
-    for k, (name, color) in enumerate((('Water in the river', WATER), ('Taken for use', USE), ('Lost to the air', AIR),
-                                       ('Drawn from storage, or moved between rivers', STORED), ('Not explained', UNKNOWN))):
-        yy = y + 230e3 - k * 24e3
-        fill(box(x, yy, x + 26e3, yy + 12e3), color, 8)
-        ax.text(x + 34e3, yy + 6e3, name, fontsize=12.5, family=SANS, color=INK, va='center', zorder=9)
-    fig.savefig(HERE / 'output/band-draft.png', dpi=120)
+    if abs(main_line.width[border + 2]) > .005:
+        raise SystemExit('the band does not end at zero')
+    path = HERE / 'output/band.gpkg'
+    path.unlink(missing_ok=True)
+    for name, rows in out.items():
+        g = gpd.GeoDataFrame([{**row, 'name': row['name'].replace('\n', ' ')} if 'name' in row else row
+                              for row in rows], crs=page.CRS)
+        g.to_file(path, layer=name)
+        print(name, len(g), 'all on the page:', bool(g.within(page.PAGE).all()))
 
 
 if __name__ == '__main__':
