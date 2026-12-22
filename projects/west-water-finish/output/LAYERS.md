@@ -58,3 +58,8 @@
 - **Facts**: 2550 x 3300 px PNG, 150 ppi; `.vectorcraft` file next to it (34 MB, not in git).
 - **Print files**: `uv run colorado.py --print ~/geospatial-resources/water-in-the-west/output` also writes `colorado-print.png` (5100 x 6600 px, 300 ppi) and `colorado-print.pdf` (17 x 22 in). They are not in git. Checked against the sheet: same content. No paper print made yet.
 - **Gila**: the label at the river gives the 0.02 that reaches the Colorado (`gila` in `ledger.csv`), because the basin is large and the reader looks for it.
+
+## Credits of the sheets with hillshade
+- **Sheets**: `rivers-illustrated.png`, `reservoirs-illustrated.png`. Their relief is `relief_national_3km.tif`, which comes from Copernicus GLO-90.
+- **On the sheet** *(added 2026-12-22)*: the Copernicus license asks for its notice word for word on adapted data (`RELIEF_CREDIT` in `sheets.py`; do not shorten it). HydroRIVERS asks for Lehner & Grill (2013) and hydrosheds.org. The credits are 10.5 pt, before 11.5, and the key of the reservoirs sheet is 8 pt higher.
+- **In the documentation of a published product**: the HydroSHEDS license also asks for "This product incorporates data from the HydroSHEDS version 1 database which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license. WWF has not evaluated the data as altered and incorporated within, and therefore gives no warranty regarding its accuracy, completeness, currency or suitability for any particular purpose." The full text is in Exhibit B of the HydroSHEDS technical documentation v1.4.

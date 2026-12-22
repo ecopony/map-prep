@@ -272,9 +272,7 @@ def illustrated_sheet(slug, stem):
             d.label(58, y, s, 17)
         draw_key(d, sheet, 'SemiBold', 'SemiBold', LOOK['meridian'],
                  lambda i, box: d.shape(path_d(box, 0), f'Key {i}', 'River'))
-        source, rest = sheet['credit'].split(' Base map: ')
-        d.label(KEY_X, 1174, source, 11.5)
-        d.label(KEY_X, 1190, f'Base map: {rest}', 11.5)
+        illustrated.draw_relief_credit(d, sheet)
 
         d.layer('Paper')
         paper = Path(folder) / 'paper.jpg'
