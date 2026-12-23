@@ -1,0 +1,357 @@
+"""Uphill Toward Money: the Central Arizona Project as a wall as high as its water.
+
+    uv run uphill.py [--print FOLDER]
+
+The page, the relief, the water level and the deliveries come from
+projects/central-arizona-project; run its main.py and relief.py first. Rivers, lakes and
+borders come from the base map of map 6 (COLORADO_CONTEXT, basemap.gpkg). 17 x 22 in.
+--print also writes a PNG at 300 dpi and a PDF to FOLDER; they are too large for git.
+"""
+import argparse
+import importlib.util
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import shapely
+from PIL import Image
+from pyproj import Transformer
+from shapely.affinity import translate
+
+import illustrated
+from mapprep.vectorcraft import DEFAULT_CLI, Drawing, line_d, paper_texture, path_d
+
+HERE = Path(__file__).resolve().parent
+CAP = HERE.parent / 'central-arizona-project'
+# colorado.py also imports a module with the name `page`, so load this one by its path.
+_spec = importlib.util.spec_from_file_location('cap_page', CAP / 'page.py')
+page = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(page)
+
+W, H = page.WIDTH * 72, page.HEIGHT * 72
+MAF = 20                               # points of width for 1 million acre-feet a year
+FOOT = page.FOOT_UP
+LAKE = 448                             # feet, as in main.py
+
+GROUND, DARK, BRIGHT = '#38393a', '#101011', '#8b8c8e'
+COLORS = {'Ground': GROUND, 'Ink': '#F4F4F2', 'Soft ink': '#B9BABB', 'Faint': '#77797B',
+          'Water': '#A9E0F4', 'Wall': '#2F7FA3', 'Wall line': '#7FC0DA', 'River': '#5F7F8D',
+          'Border': '#9A9B9D', 'Shadow': '#000000', 'Panel': '#222324',
+          'Soft shadow': '#000000', 'Line': '#1B1C1D'}
+
+degrees = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
+CITIES = {'Phoenix': (-112.07, 33.45), 'Tucson': (-110.97, 32.22), 'Yuma': (-114.62, 32.69)}
+STATES = {'ARIZONA': (-110.75, 34.95), 'NEW MEXICO': (-107.9, 34.6), 'CALIFORNIA': (-115.35, 33.62),
+          'MEXICO': (-112.78, 31.42)}
+CREDIT = ('Aqueduct: U.S. Bureau of Reclamation. Plants, lifts and water delivered in 2018 and 2025:',
+          'Central Arizona Project. The place where each user takes its water is estimated. Rivers:',
+          'HydroRIVERS, Lehner & Grill (2013), hydrosheds.org. Relief: produced using Copernicus',
+          'WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided',
+          'under COPERNICUS by the European Union and ESA; all rights reserved. Borders: Natural',
+          'Earth. Map by Edward Copony.')
+
+
+def to_page(geom):
+    return shapely.transform(geom, page.to_points)
+
+
+def place(lonlat):
+    return page.to_points([degrees(*lonlat)])[0]
+
+
+def halo(d, x, y, s, size, color='Ink', weight=3.4, opacity=70, **style):
+    ref = d.label(x, y, s, size, 'Ground', **style)
+    d.props(d.outline(ref, 'Ground', weight, join='round'), opacity=opacity, name=f'{s} halo')
+    d.label(x, y, s, size, color, **style)
+
+
+def ground_picture(path):
+    """The gray relief in the colors of the sheet."""
+    relief = Image.open(CAP / 'output/relief.png')
+    if relief.info.get('page') != page.STAMP:
+        raise SystemExit('relief.png is for another page. Run relief.py again.')
+    shade = (np.asarray(relief, np.float32) - 127.5) / 255
+    rgb = [np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+           for c in (GROUND, DARK, BRIGHT)]
+    down = np.clip(-shade / .26, 0, 1)[..., None]
+    up = np.clip(shade / .11, 0, 1)[..., None]
+    Image.fromarray(np.uint8(rgb[0] + (rgb[1] - rgb[0]) * down + (rgb[2] - rgb[0]) * up)).save(
+        path, quality=93)
+
+
+# ---------- the wall ----------
+def read_wall():
+    line = pd.read_csv(CAP / 'output/profile.csv')
+    plants = pd.read_csv(CAP / 'output/plants.csv').dropna(subset='number').reset_index(drop=True)
+    foot = page.to_points(line[['x', 'y']].to_numpy())
+    return line, plants, foot
+
+
+def quads(foot, up):
+    a, b = np.arange(len(foot) - 1), np.arange(1, len(foot))
+    top = foot - np.column_stack((np.zeros(len(foot)), up))
+    rings = np.stack((foot[a], foot[b], top[b], top[a], foot[a]), 1)
+    return shapely.union_all(shapely.buffer(shapely.polygons(rings), .05))
+
+
+def build_wall():
+    """The wall, the band on its top edge, and the page position of each plant's step."""
+    line, plants, foot = read_wall()
+    number = line.plant_number.to_numpy()
+    wall, band, steps = [], [], []
+    for p in plants.itertuples():
+        on = np.flatnonzero(number == p.number)
+        on = np.r_[on, min(on[-1] + 1, len(line) - 1)]
+        level = line.level_ft.to_numpy()[on].copy()
+        level[-1] = level[-2]
+        up = (level - LAKE) * FOOT
+        wall.append(quads(foot[on], up))
+        thick = p.water_af / 1e6 * MAF
+        top = foot[on] - np.column_stack((np.zeros(len(on)), up))
+        keep = np.r_[True, np.hypot(*np.diff(top, axis=0).T) > .01]
+        edge = shapely.LineString(top[keep]).simplify(.15)
+        # The band hangs from the top edge, so its upper side is the true height.
+        band.append(translate(edge, 0, thick / 2).buffer(thick / 2, cap_style='flat'))
+        x, base = foot[on[0]]
+        low = max((p.level_before_ft - LAKE) * FOOT - thick, 0)
+        band.append(shapely.box(x - thick / 2, top[0, 1], x + thick / 2, base - low))
+        steps.append((x, top[0, 1], thick))
+    return shapely.union_all(wall), shapely.union_all(band).buffer(.6).buffer(-.6), steps, plants
+
+
+def heights(wall):
+    """Lines of equal height on the wall, in feet above the sea."""
+    line, _, foot = read_wall()
+    level = line.level_ft.to_numpy()
+    out = {}
+    for feet in (1000, 1500, 2000, 2500):
+        on = level > feet
+        up = np.column_stack((np.zeros(on.sum()), np.full(on.sum(), (feet - LAKE) * FOOT)))
+        out[feet] = shapely.LineString(foot[on] - up).simplify(.2)
+    return out
+
+
+# ---------- type ----------
+def draw_plants(d, steps, plants):
+    def lift(p):
+        return f'+{5 * round(p.lift_ft / 5)} ft'
+
+    last_y = steps[-1][1] - 34
+    for i, ((x, y, thick), p) in enumerate(zip(steps, plants.itertuples())):
+        if i == 0:
+            halo(d, x - 24, y + 22, p.plant, 23, style='SemiBold', justify='right')
+            halo(d, x - 24, y + 49, lift(p), 25, 'Water', style='Bold', justify='right')
+        elif i < 5:
+            dx, dy = {1: (-20, -26), 2: (-20, -22), 3: (-26, 6), 4: (-14, -24)}[i]
+            halo(d, x + dx, y + dy, p.plant, 15, style='Medium', justify='right')
+            halo(d, x + dx, y + dy + 18, lift(p), 16, 'Water', style='Bold', justify='right')
+        else:
+            ty = last_y + (len(steps) - 1 - i) * 25
+            tx = steps[5][0] - 78 + (i - 5) * 13
+            d.props(d.stroke(f'M{tx + 7:.1f} {ty - 5:.1f}L{x:.1f} {y:.1f}', f'To {p.plant}',
+                             'Soft ink', .7), opacity=80)
+            halo(d, tx, ty, lift(p), 15.5, 'Water', style='Bold', justify='right')
+            halo(d, tx - 62, ty, p.plant, 15, style='Medium', justify='right')
+
+
+def draw_places(d):
+    for name, lonlat in STATES.items():
+        x, y = place(lonlat)
+        halo(d, x, y, name, 15, 'Soft ink', style='Medium', justify='center', tracking=320)
+
+
+def draw_cities(d):
+    """Above the wall: Tucson is behind it."""
+    for name, lonlat in CITIES.items():
+        x, y = place(lonlat)
+        d.dot(x, y, 4, name, 'Ink', 'Ground', 1)
+        dx, dy, justify = {'Phoenix': (10, 14, 'left'), 'Tucson': (-10, 5, 'right'),
+                           'Yuma': (-10, 6, 'right')}[name]
+        style = dict(font='Baskerville', style='Italic', justify=justify)
+        if name == 'Tucson':
+            d.label(x + dx, y + dy, name, 19, **style)
+        else:
+            halo(d, x + dx, y + dy, name, 19, **style)
+
+
+def small_map(d, x0, y0, wide):
+    """Arizona with north up, the aqueduct, and the direction of the large view."""
+    states = gpd.read_file(gpd_file(), layer='states').to_crs(page.CRS)
+    line, _, _ = read_wall()
+    shapes = [g for g in shapely.get_parts(shapely.polygonize(
+        [shapely.union_all([shapely.boundary(g) if 'Poly' in g.geom_type else g
+                            for g in states.geometry])]))]
+    phoenix = shapely.Point(degrees(*CITIES['Phoenix']))
+    arizona = next((g for g in shapes if g.contains(phoenix)), None)
+    if arizona is None:
+        raise SystemExit('No closed shape of Arizona in the states layer.')
+    left, _, right, top = arizona.bounds
+    scale = wide / (right - left)
+
+    def small(xy):
+        xy = np.asarray(xy, float)
+        return np.column_stack((x0 + (xy[:, 0] - left) * scale, y0 + (top - xy[:, 1]) * scale))
+    d.outline(d.shape(path_d(shapely.transform(arizona, small), 0), 'Arizona', 'Ground'),
+              'Soft ink', .8)
+    route = shapely.LineString(small(line[['x', 'y']].drop_duplicates().to_numpy())).simplify(.2)
+    d.stroke(line_d(route), 'Aqueduct', 'Water', 2.6)
+    for name in ('Phoenix', 'Tucson'):
+        x, y = small([degrees(*CITIES[name])])[0]
+        d.dot(x, y, 2.4, name, 'Ink', 'Panel', .6)
+        dx, dy = {'Phoenix': (-14, -17), 'Tucson': (6, -5)}[name]
+        d.label(x + dx, y + dy, name, 11)
+    b = np.radians(page.VIEW)
+    mid = np.array(small([degrees(-114.0, 33.05)])[0])
+    way = np.array([np.sin(b), -np.cos(b)])
+    side = np.array([-way[1], way[0]])
+    tip = mid + way * 34
+    head = [tip, tip - way * 9 + side * 4.5, tip - way * 9 - side * 4.5]
+    d.stroke('M{:.1f} {:.1f}L{:.1f} {:.1f}'.format(*mid, *(tip - way * 8)), 'View', 'Ink', 1.6)
+    d.shape(path_d(shapely.Polygon(head), 0), 'View head', 'Ink')
+
+
+def gpd_file():
+    path = os.environ.get('COLORADO_CONTEXT')
+    if not path or not Path(path).exists():
+        raise SystemExit('Set COLORADO_CONTEXT to basemap.gpkg of projects/colorado-ledger.')
+    return path
+
+
+def heading(d, x, y, s):
+    d.label(x, y, s, 13, 'Ink', style='Bold', tracking=90)
+
+
+def draw_panel(d, x0, y0, x1, y1):
+    g = shapely.box(x0, y0, x1, y1)
+    d.props(d.shape(path_d(g), 'Panel', 'Panel'), opacity=88)
+    x, y = x0 + 22, y0 + 32
+    heading(d, x, y, 'HOW TO READ IT')
+    for i, s in enumerate(('The wall is as high as the water is above Lake',
+                           'Havasu. It is drawn about 200 times too high.',
+                           'Each step up is a pumping plant. Between the',
+                           'plants the water runs slowly down.')):
+        d.label(x, y + 21 + i * 17, s, 13.5)
+    y += 21 + 4 * 17 + 12
+    d.shape(path_d(shapely.box(x, y - MAF / 2, x + 44, y + MAF / 2), 0), 'Key band', 'Water')
+    d.label(x + 58, y - 3, 'The band is the water still in the canal.', 13.5)
+    d.label(x + 58, y + 14, 'This wide: 1 million acre-feet a year.', 13.5)
+    y += 48
+    heading(d, x, y, 'WHAT IT TAKES')
+    for i, s in enumerate(('The 14 lifts add up to 2,906 feet. The 14th, Snyder',
+                           'Hill, is on a branch to the city of Tucson. In 2013',
+                           'the project needed 2.8 million megawatt-hours to',
+                           'deliver 1.6 million acre-feet.')):
+        d.label(x, y + 21 + i * 17, s, 13.5)
+    sx = x1 - 150
+    small_map(d, sx, y0 + 40, 122)
+    d.label(sx + 61, y0 + 26, 'North is up', 11.5, 'Soft ink', justify='center')
+    for i, s in enumerate(('The arrow is the', 'direction of the', 'large view.')):
+        d.label(sx + 61, y0 + 206 + i * 14, s, 11.5, 'Soft ink', justify='center')
+    for i, s in enumerate(CREDIT):
+        d.label(x, y1 - 76 + i * 12.4, s, 10, 'Soft ink')
+
+
+def draw_water(d, steps):
+    """The water that is left, on the wall below the band."""
+    notes = ((steps[0][0] + 28, steps[0][1] + 64, '1.48', 'million acre-feet'),
+             (steps[4][0] + 26, steps[4][1] + 56, '1.01', 'past Phoenix'),
+             (steps[6][0] + 14, steps[6][1] + 76, '0.23', 'past the farms'),
+             (steps[6][0] + 14, steps[6][1] + 94, '', 'of Pinal County'))
+    for x, y, number, words in notes:
+        if number:
+            d.label(x, y, number, 21, 'Ink', style='Bold')
+        d.label(x, y + 18, words, 13.5, 'Ink', style='Medium')
+
+
+def draw(stem):
+    wall, band, steps, plants = build_wall()
+    frame = shapely.box(0, 0, W, H)
+    d = Drawing('Uphill Toward Money', W, H, COLORS)
+    with tempfile.TemporaryDirectory() as folder:
+        picture, paper = Path(folder) / 'ground.jpg', Path(folder) / 'paper.jpg'
+        ground_picture(picture)
+        d.layer('Relief')
+        d.background('Ground')
+        d.image(picture, 'Relief')
+
+        d.layer('Water and borders')
+        for layer, color, weight in (('rivers', 'River', 1.3), ('states', 'Border', .9),
+                                     ('border', 'Border', 1.2)):
+            g = gpd.read_file(gpd_file(), layer=layer).to_crs(page.CRS).geometry
+            g = [shapely.boundary(s) if 'Poly' in s.geom_type else s for s in g]
+            g = shapely.union_all(shapely.intersection(to_page(np.array(g)), frame)).simplify(.15)
+            d.props(d.stroke(line_d(g), layer.title(), color, weight),
+                    opacity=90 if layer == 'rivers' else 55)
+        lakes = shapely.union_all(to_page(gpd.read_file(gpd_file(), layer='lakes')
+                                          .to_crs(page.CRS).geometry.values)).intersection(frame)
+        d.shape(path_d(lakes, 1), 'Lakes', 'River')
+
+        d.layer('Places')
+        draw_places(d)
+
+        d.layer('Wall')
+        foot = shapely.union_all([wall]).intersection(frame)
+        for dx, dy, opacity in ((9, 7, 14), (5, 4, 20), (2.5, 2, 26)):
+            d.shadow(translate(foot, dx, dy), 'Wall shadow', opacity)
+        d.props(d.shape(path_d(wall, 0), 'Wall', 'Wall'), opacity=86)
+        for feet, line in heights(wall).items():
+            d.props(d.stroke(line_d(line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
+        _, _, base = read_wall()
+        d.stroke(line_d(shapely.LineString(base).simplify(.1)), 'Aqueduct on the ground', 'Ink', 1.1)
+        d.shadow(translate(band, 1.5, 4), 'Band shadow', 34)
+        d.shape(path_d(band, 0), 'Water in the canal', 'Water')
+
+        d.layer('Labels')
+        draw_plants(d, steps, plants)
+        draw_water(d, steps)
+        draw_cities(d)
+        end_x, end_y = base[-1]
+        last = pd.read_csv(CAP / 'output/profile.csv').level_ft.iloc[-1]
+        halo(d, end_x + 8, end_y - (last - LAKE) * FOOT + 2, f'{5 * round(last / 5):,.0f} ft', 19,
+             'Water', style='Bold')
+        x, y = base[0]
+        halo(d, x + 4, y + 26, 'Lake Havasu, on the Colorado River', 16, style='SemiBold')
+        halo(d, x + 4, y + 45, '450 ft above the sea', 14, 'Water', style='Bold')
+        for feet in (1000, 1500, 2000, 2500):
+            top = end_y - (feet - LAKE) * FOOT
+            halo(d, end_x + 8, top + 4, f'{feet:,}', 12, 'Soft ink')
+
+        d.layer('Title')
+        illustrated.lettering(d, 60, 116, 'UPHILL TOWARD MONEY', 62, 'Water', 'left',
+                              'Phosphate', 'Inline')
+        for i, s in enumerate((
+                'The Central Arizona Project takes water from the Colorado River and lifts it over the',
+                'desert to Phoenix, Tucson and the farms between them, along 336 miles of canal.')):
+            halo(d, 62, 156 + i * 24, s, 18, style='Medium')
+        halo(d, 62, 226, '“Water flows uphill toward money.”', 21, 'Water', font='Baskerville',
+             style='Italic')
+        halo(d, 62, 246, 'A saying in the West', 13, 'Soft ink')
+
+        d.layer('Panel')
+        draw_panel(d, 632, 1178, 1184, 1548)
+        for i, s in enumerate(('Water delivered in 2018, before the', 'cuts on the Colorado: 1.48 million',
+                               'acre-feet. In 2025: 0.87 million.')):
+            halo(d, 62, 1492 + i * 19, s, 15, style='Medium')
+
+        d.layer('Paper')
+        paper_texture(paper, W, H, strength=4)
+        d.texture(paper)
+        d.save(stem)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
+    args = ap.parse_args()
+    stem = HERE / 'output/uphill-illustrated'
+    draw(stem)
+    if args.folder:
+        cli = os.environ.get('VECTORCRAFT_CLI') or DEFAULT_CLI
+        for kind in ('png', 'pdf'):
+            subprocess.run([cli, 'run', '--in', f'{stem}.vectorcraft', '--export',
+                            str(args.folder.expanduser() / f'uphill-print.{kind}'), '--ppi', '300'],
+                           check=True)

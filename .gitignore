@@ -21,3 +21,6 @@ cache
 
 # The same for the plants, profile and deliveries of map 8
 !projects/central-arizona-project/output/*.csv
+
+# The relief of map 8 is large; relief.py makes it
+projects/central-arizona-project/output/relief.png

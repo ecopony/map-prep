@@ -1,7 +1,7 @@
 # central-arizona-project — layer documentation
 
 **Map**: Water in the American West, Act II, map 8: the Central Arizona Project. The sheet draws the profile as a wall that stands on an oblique map, seen toward 68° (brief: `brain/projects/mapmaking/projects/west-water-central-arizona-project/brief.md`).
-**Script**: `main.py`, with the delivery tables in `deliveries.py` (branch `worktree-central-arizona-project`, 2026-12-23)
+**Script**: `main.py`, with the delivery tables in `deliveries.py`; `page.py` is the oblique page and `relief.py` its relief (branch `worktree-central-arizona-project`, 2026-12-23)
 **Overview**: The main stem of the aqueduct as one line in flow order, its pumping plants, the water level at each mile, and the water that is left after each plant (2018). `profile.csv` has all that the wall needs: x, y, mile and level. The three CSV files are tracked, because they are the data of the map. Plants are numbered 1–13 on the main stem. Snyder Hill is not on it.
 
 ## central_arizona_project.gpkg
@@ -44,3 +44,11 @@
 - **Rationale**: Made 2026-12-23, first with 2025. Changed the same day to 2018, because the user asked "why show a shortage year?": the sheet is about the machine at normal work, and the shortage is the subject of map 10. 2018 is before the first cuts and near the 1.5 million acre-feet of the design. The recharge sites matter: Phoenix and Tucson store water far from the city.
 - **Limits**: CAP does not publish deliveries by turnout, so the reach of each place is our reading (`PLACE`). The least certain are Mesa and Gilbert (before or after Salt-Gila), and the order of the recharge sites between Red Rock and San Xavier. One 2018 row (560 acre-feet) has lost its site and is put at RWCD; 806 acre-feet of temporary uses have no place and are put at Phoenix. Losses to air and ground, and water into or out of Lake Pleasant, are not counted.
 - **Facts** *(measured 2026-12-23)*: 2018: 1,479,230 acre-feet. Past Phoenix (at Salt-Gila) 1,010,774 (68%), at Brady 605,794, at Picacho 232,075, at the last plant 42,095 (2.8%). 2025: 871,797; 520,368 (60%); 285,785; 196,007; 39,349 (4.5%). The largest change is the farms of Pinal County, between Brady and Picacho: 373,719 against 89,778.
+
+## relief.png
+- **Role**: The gray relief below the sheet, already in the oblique view of `page.py`. Middle gray is flat ground. Not in git (large; `relief.py` makes it in about 1 minute).
+- **Source**: Copernicus GLO-90, tiles in `$COP90_DIR/tiles` (`--fetch`; public archive at `copernicus-dem-90m.s3.amazonaws.com`). The license asks for its notice word for word on adapted data; it is on the sheet.
+- **Processing**: `relief.py`. Mosaic to EPSG:26912 at 90 m. Three blurs of the elevation (90 m, 700 m, 3.5 km), each with one light from the upper left of the page and weak light from 3 other sides. Then each pixel of the page takes its value from the ground.
+- **Rationale**: Made 2026-12-23. The user did not like the hillshade of the first drafts (one light, 300 m data). At 300 ppi one pixel is 96 m across, so GLO-30 would add nothing. The blurs follow the relief of map 6, but in Python, because the view is oblique.
+- **Check**: the file holds the page that it was made for. `uphill.py` stops if `page.py` has changed.
+- **Facts** *(measured 2026-12-23)*: 5100 x 6600 px, 8-bit gray.

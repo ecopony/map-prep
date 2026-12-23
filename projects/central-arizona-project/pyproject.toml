@@ -6,6 +6,8 @@ dependencies = [
     "geopandas",
     "numpy",
     "pandas",
+    "pillow",
+    "pyproj",
     "python-dotenv",
     "rasterio",
     "scipy",
