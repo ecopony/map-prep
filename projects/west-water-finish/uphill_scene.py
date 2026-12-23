@@ -245,6 +245,7 @@ def water(m, spec, style):
                 p[:, j] = np.convolve(v, np.ones(2 * size + 1) / (2 * size + 1), 'valid')
         start = p[0].copy()
         start[2] = 0 if before is None else before[2]
+        lift = before is not None or spec.get('first_lift', True)   # map 9 starts high
         if look['straight']:
             p = simple(p, max(.16 * r, .25))
             for a, b in zip(p[:-1], p[1:]):
@@ -253,10 +254,11 @@ def water(m, spec, style):
         else:
             out.append(pipe(p, r, mat, f'run {number}'))
         riser = np.array([start, p[0]])
-        out += [pipe(riser, r, mat, f'lift {number}'), ball(p[0], r, mat),
-                ball(start, r * .98, mat), ball(p[-1], r, mat)]
+        out += [ball(p[0], r, mat), ball(p[-1], r, mat)]
+        if lift:
+            out += [pipe(riser, r, mat, f'lift {number}'), ball(start, r * .98, mat)]
         if look['rings'] and r > 2:                # on a thinner pipe a ring is only a dot
-            out += joints(p, r, ring, 5.5 * r) + joints(riser, r, ring, 5.5 * r)
+            out += joints(p, r, ring, 5.5 * r) + (joints(riser, r, ring, 5.5 * r) if lift else [])
         before = p[-1]
     return out
 

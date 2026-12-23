@@ -28,7 +28,7 @@ from shapely.affinity import translate
 import illustrated
 from mapprep.vectorcraft import Drawing, line_d, paper_texture, path_d
 from uphill import MAF, halo
-from uphill_3d import BLENDER, screen_shadow
+from uphill_3d import BLENDER, MIX_LIGHT, screen_shadow
 
 dotenv.load_dotenv(dotenv.find_dotenv())
 HERE = Path(__file__).resolve().parent
@@ -93,10 +93,11 @@ def read_wall():
     line = pd.read_csv(OWENS / 'output/profile.csv')
     foot = page.MAIN.to_points(line[['x', 'y']].to_numpy())
     # The canal without its small bends, which would make the wall look corrugated.
-    bell = np.exp(-.5 * (np.arange(-24, 25) / 8) ** 2)
+    n = 36
+    bell = np.exp(-.5 * (np.arange(-n, n + 1) / 12) ** 2)
     for j in (0, 1):
         v = foot[:, j]
-        v = np.r_[2 * v[0] - v[24:0:-1], v, 2 * v[-1] - v[-2:-26:-1]]
+        v = np.r_[2 * v[0] - v[n:0:-1], v, 2 * v[-1] - v[-2:-n - 2:-1]]
         foot[:, j] = np.convolve(v, bell / bell.sum(), 'valid')
     up = (line.level_ft.to_numpy() - line.level_ft.iloc[-1]) * page.FOOT_UP
     return line, foot, foot - np.column_stack((np.zeros(len(up)), up))
@@ -249,7 +250,7 @@ def lead(d, small, large):
         d.props(d.stroke(line_d(shapely.LineString([a, b])), 'To the lake', 'Ink', .8), opacity=60)
 
 
-def draw(stem, inset=None):
+def draw(stem, inset=None, model=None):
     line, foot, top = read_wall()
     wall = quads(foot, top)
     frame = shapely.box(0, 0, W, H)
@@ -270,11 +271,14 @@ def draw(stem, inset=None):
         north(d, 86, 1140)
 
         d.layer('Wall')
-        for dx, dy, opacity in ((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)):
-            d.shadow(translate(wall, dx, dy), 'Wall shadow', opacity)
-        d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
-        wall_picture(shaded)
-        d.image(shaded, 'Light on the wall')
+        if model:
+            d.image(model, 'Wall and water')
+        else:
+            for dx, dy, opacity in ((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)):
+                d.shadow(translate(wall, dx, dy), 'Wall shadow', opacity)
+            d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
+            wall_picture(shaded)
+            d.image(shaded, 'Light on the wall')
         rise = foot[:, 1] - top[:, 1]
         for feet in (2000, 2500, 3000, 3500):
             up = (feet - line.level_ft.iloc[-1]) * page.FOOT_UP
@@ -283,9 +287,10 @@ def draw(stem, inset=None):
             d.props(d.stroke(line_d(level), f'{feet:,} feet', 'Wall line', .8), opacity=50)
             x, y = foot[0, 0], foot[0, 1] - up
             halo(d, x + 9, y + 4, f'{feet:,}', 12, 'Soft ink')
-        edge = shapely.LineString(top).simplify(.3)
-        d.shadow(translate(edge.buffer(WATER * MAF / 2 + 1), 1.5, 4), 'Pipe shadow', 30)
-        pipe(d, edge, WATER * MAF, 'Water in the aqueduct')
+        if not model:
+            edge = shapely.LineString(top).simplify(.3)
+            d.shadow(translate(edge.buffer(WATER * MAF / 2 + 1), 1.5, 4), 'Pipe shadow', 30)
+            pipe(d, edge, WATER * MAF, 'Water in the aqueduct')
 
         d.layer('Owens Lake')
         ref = d.shape(path_d(small, 0), 'Owens Lake, true size', 'Salt')
@@ -339,6 +344,33 @@ def draw(stem, inset=None):
         d.save(stem)
 
 
+def blender(scene, spec):
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / 'spec.json'
+        file.write_text(json.dumps(spec))
+        run = subprocess.run([BLENDER, '-b', '--factory-startup', '--python-exit-code', '1',
+                              '--python', str(HERE / scene), '--', str(file)],
+                             capture_output=True, text=True)
+    if run.returncode:
+        raise SystemExit((run.stdout + run.stderr)[-3000:])
+
+
+def wall_render(path, ppi, samples, style):
+    """The wall and the pipe in the scene of map 8. The pipe lies on the wall."""
+    _, foot, top = read_wall()
+    up, wide = np.sqrt(1 - page.TILT ** 2), WATER * MAF
+    with tempfile.TemporaryDirectory() as folder:
+        model = Path(folder) / 'wall.npz'
+        np.savez(model, foot=foot / [1, page.TILT], level=(foot[:, 1] - top[:, 1] + wide) / up,
+                 plant=np.ones(len(foot), int), tilt=page.TILT, up=up)
+        blender('uphill_scene.py', {
+            'mix': True, 'model': str(model), 'width': W, 'height': H, 'wall': COLORS['Wall'],
+            'water': COLORS['Water'], 'joint': '#7FBBD2', 'thick': 2.4, 'crop': None,
+            'pipes': [[1, wide]], 'first_lift': False, 'light': MIX_LIGHT, 'samples': samples,
+            'ppi': ppi, 'styles': {style: str(path)}, 'blend': None})
+    screen_shadow(path)
+
+
 def block_picture(path, water, ppi, samples, cut):
     model = OWENS / 'output/block.npz'
     if not model.exists() or str(np.load(model)['stamp']) != page.LAKE.stamp:
@@ -349,14 +381,7 @@ def block_picture(path, water, ppi, samples, cut):
             'base': CUTS[cut]['base'], 'gap': 48, 'sun': 42, 'shore': (shore * [1, -1 / page.TILT]).tolist(),
             'water': '#3E9CC4' if water else None, 'clear': .45, 'pipe': WATER * MAF,
             'pipe color': COLORS['Water']}
-    with tempfile.TemporaryDirectory() as folder:
-        file = Path(folder) / 'spec.json'
-        file.write_text(json.dumps(spec))
-        run = subprocess.run([BLENDER, '-b', '--factory-startup', '--python-exit-code', '1',
-                              '--python', str(HERE / 'owens_scene.py'), '--', str(file)],
-                             capture_output=True, text=True)
-    if run.returncode:
-        raise SystemExit((run.stdout + run.stderr)[-3000:])
+    blender('owens_scene.py', spec)
     screen_shadow(path)
 
 
@@ -365,7 +390,20 @@ def lake_block(d, small, path, lakes):
     m = np.load(OWENS / 'output/block.npz')
     x, y, z = m['xyz'][[0, 0, -1, -1], [0, -1, -1, 0]].T
     lead(d, small, shapely.Polygon(np.column_stack((x, -y * m['tilt'] - z * m['up']))))
+    # The far edge as the camera sees it: the highest land at each place across the page. The
+    # block has the color of the map behind it, so a soft shade and a light line part the two.
+    px = m['xyz'][..., 0].ravel()
+    py = (-m['xyz'][..., 1] * m['tilt'] - m['xyz'][..., 2] * m['up']).ravel()
+    bins = np.floor(px / 1.5).astype(int)
+    high = pd.Series(py).groupby(bins).min()
+    ridge = shapely.LineString(np.column_stack(((high.index + .5) * 1.5, high))).simplify(.25)
+    for wide, opacity in zip(range(24, 1, -2), (2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9)):
+        d.props(d.stroke(line_d(ridge), 'Shade behind the ridge', 'Soft shadow', wide),
+                opacity=opacity, blend='Multiply')
     d.image(path, 'Block of land')
+    pipe_end = m['pipe'][np.argmin(m['pipe'][:, 1] * -1)]
+    end = shapely.Point(pipe_end[0], -pipe_end[1] * m['tilt'] - pipe_end[2] * m['up'])
+    d.stroke(line_d(ridge.difference(end.buffer(5))), 'Ridge', 'Line', 1.1)
     ref = d.stroke(path_d(lakes[1913], 0), 'Shore of 1913', 'Shore', 1.8)
     d.cmd('stroke.set', ids=[ref], dash=[8, 5])
 
@@ -398,9 +436,18 @@ if __name__ == '__main__':
     ap.add_argument('--cut', choices=CUTS, default='striped')
     ap.add_argument('--ppi', type=int, default=150)
     ap.add_argument('--samples', type=int, default=64)
+    ap.add_argument('--wall', choices=('flat', 'model'), default='model')
+    ap.add_argument('--style', default='satin', help='the pipe; see STYLES in uphill_scene.py')
+    ap.add_argument('--reuse', action='store_true', help='draw with the last renders, no Blender')
     args = ap.parse_args()
     picture = None
     if args.lake != 'flat':
         picture = HERE / f'output/owens-{args.lake}-render.png'
-        block_picture(picture, args.lake == 'water', args.ppi, args.samples, args.cut)
-    draw(HERE / f'output/owens-{args.lake}-illustrated', picture)
+        if not args.reuse:
+            block_picture(picture, args.lake == 'water', args.ppi, args.samples, args.cut)
+    model = None
+    if args.wall == 'model':
+        model = HERE / 'output/owens-wall-render.png'
+        if not args.reuse:
+            wall_render(model, args.ppi, args.samples, args.style)
+    draw(HERE / f'output/owens-{args.lake}-illustrated', picture, model)
