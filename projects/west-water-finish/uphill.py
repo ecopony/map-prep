@@ -161,7 +161,7 @@ def draw_plants(d, steps, plants):
 def draw_places(d):
     for name, lonlat in STATES.items():
         x, y = place(lonlat)
-        halo(d, x, y, name, 15, 'Soft ink', style='Medium', justify='center', tracking=320)
+        halo(d, x, y, name, 15, 'Soft ink', style='Medium', justify='center', tracking=620)
 
 
 def draw_cities(d):
@@ -178,40 +178,64 @@ def draw_cities(d):
             halo(d, x + dx, y + dy, name, 19, **style)
 
 
+def draw_north(d, x, y, long=58):
+    """A plain arrow to the north. In this view north is to the left and a little up."""
+    b = np.radians(page.VIEW)
+    way = np.array([-np.sin(b), -page.TILT * np.cos(b)])
+    way /= np.hypot(*way)
+    side = np.array([-way[1], way[0]])
+    tail, tip = np.array([x, y]) - way * long / 2, np.array([x, y]) + way * long / 2
+    d.props(d.stroke('M{:.1f} {:.1f}L{:.1f} {:.1f}'.format(*tail, *tip), 'North', 'Soft ink', 1.1),
+            opacity=65)
+    barbs = [tip - way * 9 + side * 4.5, tip, tip - way * 9 - side * 4.5]
+    d.props(d.stroke(line_d(shapely.LineString(barbs)), 'North head', 'Soft ink', 1.1), opacity=65)
+    at = tip + way * 13
+    d.props(d.label(at[0], at[1] + 5, 'N', 14, 'Soft ink', style='Medium', justify='center'),
+            opacity=75)
+
+
 def small_map(d, x0, y0, wide):
-    """Arizona with north up, the aqueduct, and the direction of the large view."""
-    states = gpd.read_file(gpd_file(), layer='states').to_crs(page.CRS)
-    line, _, _ = read_wall()
-    shapes = [g for g in shapely.get_parts(shapely.polygonize(
-        [shapely.union_all([shapely.boundary(g) if 'Poly' in g.geom_type else g
-                            for g in states.geometry])]))]
-    phoenix = shapely.Point(degrees(*CITIES['Phoenix']))
-    arizona = next((g for g in shapes if g.contains(phoenix)), None)
-    if arizona is None:
-        raise SystemExit('No closed shape of Arizona in the states layer.')
-    left, _, right, top = arizona.bounds
+    """The states with north up, the aqueduct, and a clear box over the ground of the page."""
+    left, right, low, top = -190000, 1110000, 3270000, 4210000
     scale = wide / (right - left)
 
     def small(xy):
         xy = np.asarray(xy, float)
         return np.column_stack((x0 + (xy[:, 0] - left) * scale, y0 + (top - xy[:, 1]) * scale))
-    d.outline(d.shape(path_d(shapely.transform(arizona, small), 0), 'Arizona', 'Ground'),
-              'Soft ink', .8)
+    states = gpd.read_file(gpd_file(), layer='states').to_crs(page.CRS)
+    window = shapely.box(left, low, right, top)
+    phoenix = shapely.Point(degrees(*CITIES['Phoenix']))
+    for state in states.itertuples():
+        g = state.geometry.intersection(window)
+        if g.is_empty:
+            continue
+        ref = d.shape(path_d(shapely.transform(g, small).simplify(.1), 0), state.name,
+                      'Faint' if g.contains(phoenix) else 'Ground')
+        d.outline(ref, 'Panel', .8, join='round')
+    line, _, _ = read_wall()
     route = shapely.LineString(small(line[['x', 'y']].drop_duplicates().to_numpy())).simplify(.2)
-    d.stroke(line_d(route), 'Aqueduct', 'Water', 2.6)
-    for name in ('Phoenix', 'Tucson'):
-        x, y = small([degrees(*CITIES[name])])[0]
-        d.dot(x, y, 2.4, name, 'Ink', 'Panel', .6)
-        dx, dy = {'Phoenix': (-14, -17), 'Tucson': (6, -5)}[name]
-        d.label(x + dx, y + dy, name, 11)
-    b = np.radians(page.VIEW)
-    mid = np.array(small([degrees(-114.0, 33.05)])[0])
-    way = np.array([np.sin(b), -np.cos(b)])
-    side = np.array([-way[1], way[0]])
-    tip = mid + way * 34
-    head = [tip, tip - way * 9 + side * 4.5, tip - way * 9 - side * 4.5]
-    d.stroke('M{:.1f} {:.1f}L{:.1f} {:.1f}'.format(*mid, *(tip - way * 8)), 'View', 'Ink', 1.6)
-    d.shape(path_d(shapely.Polygon(head), 0), 'View head', 'Ink')
+    d.stroke(line_d(route), 'Aqueduct', 'Water', 2)
+    corners = shapely.Polygon(small(page.to_ground([(0, 0), (W, 0), (W, H), (0, H)])))
+    d.props(d.shape(path_d(corners, 0), 'Area of the sheet', 'Ink'), opacity=13)
+    d.props(d.stroke(path_d(corners, 0), 'Edge of the sheet', 'Ink', .9), opacity=70)
+
+
+def draw_borders(d, frame):
+    """Dash and dot on a soft wide band. A line that two states share is drawn once."""
+    def lines(layer):
+        g = gpd.read_file(gpd_file(), layer=layer).to_crs(page.CRS).geometry
+        g = [shapely.boundary(s) if 'Poly' in s.geom_type else s for s in g]
+        return shapely.union_all(shapely.intersection(to_page(np.array(g)), frame))
+    border = lines('border')
+    states = lines('states').difference(border.buffer(1.5))
+    for g, name, weight, dash in ((states, 'State lines', 1.1, [11, 4.5, 0, 4.5]),
+                                  (border, 'Border with Mexico', 1.5, [15, 5, 0, 5, 0, 5])):
+        if 'Multi' in g.geom_type:
+            g = shapely.line_merge(g)
+        d.props(d.stroke(line_d(g.simplify(.15)), f'{name}, band', 'Border', 6), opacity=13)
+        ref = d.stroke(line_d(g.simplify(.15)), name, 'Border', weight)
+        d.cmd('stroke.set', ids=[ref], dash=dash)
+        d.props(ref, opacity=85)
 
 
 def gpd_file():
@@ -246,11 +270,7 @@ def draw_panel(d, x0, y0, x1, y1):
                            'the project needed 2.8 million megawatt-hours to',
                            'deliver 1.6 million acre-feet.')):
         d.label(x, y + 21 + i * 17, s, 13.5)
-    sx = x1 - 150
-    small_map(d, sx, y0 + 40, 122)
-    d.label(sx + 61, y0 + 26, 'North is up', 11.5, 'Soft ink', justify='center')
-    for i, s in enumerate(('The arrow is the', 'direction of the', 'large view.')):
-        d.label(sx + 61, y0 + 206 + i * 14, s, 11.5, 'Soft ink', justify='center')
+    small_map(d, x1 - 22 - 172, y0 + 24, 172)
     for i, s in enumerate(CREDIT):
         d.label(x, y1 - 76 + i * 12.4, s, 10, 'Soft ink')
 
@@ -279,19 +299,17 @@ def draw(stem):
         d.image(picture, 'Relief')
 
         d.layer('Water and borders')
-        for layer, color, weight in (('rivers', 'River', 1.3), ('states', 'Border', .9),
-                                     ('border', 'Border', 1.2)):
-            g = gpd.read_file(gpd_file(), layer=layer).to_crs(page.CRS).geometry
-            g = [shapely.boundary(s) if 'Poly' in s.geom_type else s for s in g]
-            g = shapely.union_all(shapely.intersection(to_page(np.array(g)), frame)).simplify(.15)
-            d.props(d.stroke(line_d(g), layer.title(), color, weight),
-                    opacity=90 if layer == 'rivers' else 55)
+        draw_borders(d, frame)
+        g = to_page(gpd.read_file(gpd_file(), layer='rivers').to_crs(page.CRS).geometry.values)
+        g = shapely.union_all(shapely.intersection(g, frame)).simplify(.15)
+        d.props(d.stroke(line_d(g), 'Rivers', 'River', 1.3), opacity=90)
         lakes = shapely.union_all(to_page(gpd.read_file(gpd_file(), layer='lakes')
                                           .to_crs(page.CRS).geometry.values)).intersection(frame)
         d.shape(path_d(lakes, 1), 'Lakes', 'River')
 
         d.layer('Places')
         draw_places(d)
+        draw_north(d, 1110, 130)
 
         d.layer('Wall')
         foot = shapely.union_all([wall]).intersection(frame)

@@ -30,7 +30,7 @@ CELL = 90
 URL = 'https://copernicus-dem-90m.s3.amazonaws.com/{0}/{0}.tif'
 LIGHT = page.VIEW - 45                 # from the upper left of the page
 # Blur in metres, weight, height factor: fine ridges, ranges, and the large shapes.
-SIZES = ((90, .45, 1.7), (700, .33, 3.2), (3500, .22, 7))
+SIZES = ((320, .34, 2.0), (1200, .38, 3.6), (4500, .28, 8))
 
 
 def ground_of_page():

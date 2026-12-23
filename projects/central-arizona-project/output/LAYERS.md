@@ -48,7 +48,7 @@
 ## relief.png
 - **Role**: The gray relief below the sheet, already in the oblique view of `page.py`. Middle gray is flat ground. Not in git (large; `relief.py` makes it in about 1 minute).
 - **Source**: Copernicus GLO-90, tiles in `$COP90_DIR/tiles` (`--fetch`; public archive at `copernicus-dem-90m.s3.amazonaws.com`). The license asks for its notice word for word on adapted data; it is on the sheet.
-- **Processing**: `relief.py`. Mosaic to EPSG:26912 at 90 m. Three blurs of the elevation (90 m, 700 m, 3.5 km), each with one light from the upper left of the page and weak light from 3 other sides. Then each pixel of the page takes its value from the ground.
-- **Rationale**: Made 2026-12-23. The user did not like the hillshade of the first drafts (one light, 300 m data). At 300 ppi one pixel is 96 m across, so GLO-30 would add nothing. The blurs follow the relief of map 6, but in Python, because the view is oblique.
+- **Processing**: `relief.py`. Mosaic to EPSG:26912 at 90 m. Three blurs of the elevation (320 m, 1.2 km, 4.5 km), each with one light from the upper left of the page and weak light from 3 other sides. Then each pixel of the page takes its value from the ground.
+- **Rationale**: Made 2026-12-23. The user did not like the hillshade of the first drafts (one light, 300 m data). At 300 ppi one pixel is 96 m across, so GLO-30 would add nothing. The first version (90 m, 700 m, 3.5 km) was too rough for the user, so the blurs are wider. They follow the relief of map 6, but in Python, because the view is oblique.
 - **Check**: the file holds the page that it was made for. `uphill.py` stops if `page.py` has changed.
 - **Facts** *(measured 2026-12-23)*: 5100 x 6600 px, 8-bit gray.
