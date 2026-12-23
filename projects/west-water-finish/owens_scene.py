@@ -56,6 +56,35 @@ def sun(name, azimuth, elevation, energy, soft):
     obj.data.energy, obj.data.angle = energy, math.radians(soft)
 
 
+def by_height(mat, base, top, lines=None, fade=False):
+    """Fine level lines on a cut side, or a side that goes clear toward its foot."""
+    tree = mat.node_tree
+    shader = tree.nodes['Principled BSDF']
+
+    def node(kind, *values, **props):
+        n = tree.nodes.new(kind)
+        for k, v in props.items():
+            setattr(n, k, v)
+        for k, v in enumerate(values):
+            if isinstance(v, bpy.types.NodeSocket):
+                tree.links.new(v, n.inputs[k])
+            else:
+                n.inputs[k].default_value = v
+        return n.outputs[0]
+    place = tree.nodes.new('ShaderNodeSeparateXYZ')
+    tree.links.new(tree.nodes.new('ShaderNodeNewGeometry').outputs['Position'], place.inputs[0])
+    z = place.outputs['Z']
+    if fade:
+        tree.links.new(node('ShaderNodeMapRange', z, base, top, 0, 1), shader.inputs['Alpha'])
+    if lines:
+        step = node('ShaderNodeMath', z, lines['every'], operation='DIVIDE')
+        part = node('ShaderNodeMath', step, operation='FRACT')
+        on = node('ShaderNodeMath', part, lines['width'] / lines['every'], operation='LESS_THAN')
+        plain = (*shader.inputs['Base Color'].default_value,)
+        color = node('ShaderNodeMixRGB', on, plain, (*linear(lines['color']), 1))
+        tree.links.new(color, shader.inputs['Base Color'])
+
+
 def main():
     with open(sys.argv[sys.argv.index('--') + 1]) as f:
         spec = json.load(f)
@@ -78,11 +107,16 @@ def main():
                             top.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
 
     base = spec['base']
-    side = material('cut side', linear(spec['side']))
+    cut = spec['cut']
+    side = material('cut side', linear(cut['color']))
+    if cut.get('lines') or cut.get('fade'):
+        by_height(side, base, 0, cut.get('lines'), cut.get('fade'))
     for k, edge in enumerate((xyz[0], xyz[-1], xyz[:, 0], xyz[:, -1])):
         n = len(edge)
         low = edge.copy()
-        low[:, 2] = base
+        low[:, 2] = edge[:, 2] - cut['skin'] if cut.get('skin') else base
+        if cut.get('fade') and k in (1, 2):      # the far sides would show through
+            continue
         a = np.arange(n - 1)
         mesh(f'side {k}', np.vstack((edge, low)).tolist(),
              np.column_stack((a, a + 1, a + 1 + n, a + n)).tolist(), side)
@@ -101,7 +135,7 @@ def main():
     bpy.context.collection.objects.link(bpy.data.objects.new('aqueduct', curve))
     curve.materials.append(material('pipe', linear(spec['pipe color']), .35, glow=.2))
 
-    bpy.ops.mesh.primitive_plane_add(size=9000, location=(600, -3000, base))
+    bpy.ops.mesh.primitive_plane_add(size=9000, location=(600, -3000, base - spec['gap']))
     bpy.context.object.is_shadow_catcher = True
 
     tilt, up = float(m['tilt']), float(m['up'])
@@ -115,12 +149,12 @@ def main():
     cam.data.type, cam.data.sensor_fit = 'ORTHO', 'HORIZONTAL'
     cam.data.clip_start, cam.data.clip_end = 10, 20000
     cam.data.ortho_scale = spec['width']
-    sun('sun', 300, 32, 3.0, 5)
+    sun('sun', 300, spec['sun'], 2.7, 9)
     sun('front', 200, 35, .7, 20)
     world = bpy.data.worlds.new('world')
     world.use_nodes = True
     world.node_tree.nodes['Background'].inputs['Color'].default_value = (1, 1, 1, 1)
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .38
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .5
     scene.world = world
     scene.render.engine = 'CYCLES'
     scene.cycles.samples, scene.cycles.use_denoising = spec['samples'], True
@@ -139,8 +173,8 @@ def main():
     px, py = xyz[..., 0], -xyz[..., 1] * tilt
     scene.render.use_border = True
     scene.render.border_min_x = max(px.min() - 20, 0) / spec['width']
-    scene.render.border_max_x = min(px.max() + 160, spec['width']) / spec['width']
-    scene.render.border_min_y = max(1 - (py.max() + 160) / spec['height'], 0)
+    scene.render.border_max_x = min(px.max() + 260, spec['width']) / spec['width']
+    scene.render.border_min_y = max(1 - (py.max() + 260) / spec['height'], 0)
     scene.render.border_max_y = 1 - (py.min() - 80) / spec['height']
     scene.view_settings.view_transform = 'Standard'
     scene.render.film_transparent = True

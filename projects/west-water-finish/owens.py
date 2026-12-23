@@ -37,7 +37,6 @@ _spec = importlib.util.spec_from_file_location('owens_page', OWENS / 'page.py')
 page = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(page)
 W, H = page.W, page.H
-BASE = -62                             # points: the bottom of the block below the lake level
 WATER = 0.246                          # million acre-feet a year, average 1992-2024
 
 RELIEF = ('#C6C6B8', '#5A5E5B', '#F1F0E7')       # flat ground, shade, light
@@ -46,6 +45,12 @@ COLORS = {'Ground': '#C6C6B8', 'Ink': '#23262A', 'Soft ink': '#4C5350', 'Faint':
           'River': '#3F7C98', 'Ocean': '#8FB0BD', 'Border': '#63695F', 'Shadow': '#2B3230',
           'Panel': '#EFEEE5', 'Soft shadow': '#4C5550', 'Line': '#FAF9F2', 'On wall': '#F4F4F2',
           'Number': '#17506E', 'Title': '#1D6186', 'Salt': '#FBF8F0', 'Shore': '#B4532A'}
+# How the block looks where it is cut. Heights and widths are points of the scene.
+CUTS = {'skin': {'color': '#A3A596', 'skin': 11, 'base': -40},
+        'stone': {'color': '#A9AB9C', 'base': -44},
+        'lines': {'color': '#59635F', 'base': -52,
+                  'lines': {'every': 13, 'width': 1.1, 'color': '#C9CCC0'}},
+        'fade': {'color': '#8D9286', 'base': -90, 'fade': True}}
 CREDIT = ('Aqueduct: California Department of Water Resources (CC BY).',
           'Height of the water: estimated from the ground. Lake levels and',
           'area: U.S. Geological Survey, Bulletin 580-L. Water and power: Los',
@@ -164,8 +169,10 @@ def draw_land(d, frame):
     ref = d.stroke(line_d(shapely.line_merge(edge).simplify(.2)), 'State lines', 'Border', 1)
     d.cmd('stroke.set', ids=[ref], dash=[11, 4.5, 0, 4.5])
     line = home.boundary.difference(frame.boundary.buffer(1)).simplify(.15)
-    d.props(d.stroke(line_d(line), 'California, band', 'Line', 6), opacity=22)
-    d.stroke(line_d(line), 'California', 'Line', 1.8)
+    # The change from land to water shows the coast, so its line is only a hint.
+    sea = ocean.buffer(1.5)
+    d.props(d.stroke(line_d(line.intersection(sea)), 'Coast', 'Line', .8), opacity=45)
+    d.stroke(line_d(line.difference(sea)), 'California', 'Line', 1.6)
     rivers = shapely.union_all(natural('Rivers', 'ne_10m_rivers_lake_centerlines',
                                        frame).geometry.values)
     d.props(d.stroke(line_d(rivers.simplify(.15)), 'Rivers', 'River', 1.2), opacity=85)
@@ -331,14 +338,14 @@ def draw(stem, inset=None):
         d.save(stem)
 
 
-def block_picture(path, water, ppi, samples):
+def block_picture(path, water, ppi, samples, cut):
     model = OWENS / 'output/block.npz'
     if not model.exists() or str(np.load(model)['stamp']) != page.LAKE.stamp:
         raise SystemExit('block.npz is missing or for another page. Run block.py.')
     shore = shapely.get_coordinates(shores()[1913].exterior)[:-1]
     spec = {'model': str(model), 'out': str(path), 'width': W, 'height': H, 'ppi': ppi,
-            'samples': samples, 'ground': '#BDBDAE', 'salt': '#D9D3C6', 'side': '#8E8272',
-            'base': BASE, 'shore': (shore * [1, -1 / page.TILT]).tolist(),
+            'samples': samples, 'ground': '#BDBDAE', 'salt': '#D9D3C6', 'cut': CUTS[cut],
+            'base': CUTS[cut]['base'], 'gap': 48, 'sun': 42, 'shore': (shore * [1, -1 / page.TILT]).tolist(),
             'water': '#3E9CC4' if water else None, 'clear': .45, 'pipe': WATER * MAF,
             'pipe color': COLORS['Water']}
     with tempfile.TemporaryDirectory() as folder:
@@ -353,8 +360,10 @@ def block_picture(path, water, ppi, samples):
 
 
 def lake_block(d, small, path, lakes):
-    e0, n0, e1, n1 = page.BLOCK
-    lead(d, small, shapely.transform(shapely.box(e0, n0, e1, n1), page.LAKE.to_points))
+    # The corners as the camera shows them: the land is higher there than the lake.
+    m = np.load(OWENS / 'output/block.npz')
+    x, y, z = m['xyz'][[0, 0, -1, -1], [0, -1, -1, 0]].T
+    lead(d, small, shapely.Polygon(np.column_stack((x, -y * m['tilt'] - z * m['up']))))
     d.image(path, 'Block of land')
     ref = d.stroke(path_d(lakes[1913], 0), 'Shore of 1913', 'Shore', 1.8)
     d.cmd('stroke.set', ids=[ref], dash=[8, 5])
@@ -385,11 +394,12 @@ def lake_words(d):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--lake', choices=('flat', 'block', 'water'), default='block')
+    ap.add_argument('--cut', choices=CUTS, default='skin')
     ap.add_argument('--ppi', type=int, default=150)
     ap.add_argument('--samples', type=int, default=64)
     args = ap.parse_args()
     picture = None
     if args.lake != 'flat':
         picture = HERE / f'output/owens-{args.lake}-render.png'
-        block_picture(picture, args.lake == 'water', args.ppi, args.samples)
+        block_picture(picture, args.lake == 'water', args.ppi, args.samples, args.cut)
     draw(HERE / f'output/owens-{args.lake}-illustrated', picture)
