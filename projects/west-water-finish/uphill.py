@@ -1,10 +1,11 @@
 """Uphill Toward Money: the Central Arizona Project as a wall as high as its water.
 
-    uv run uphill.py [--print FOLDER]
+    uv run uphill.py [--folded] [--print FOLDER]
 
 The page, the relief, the water level and the deliveries come from
 projects/central-arizona-project; run its main.py and relief.py first. Rivers, lakes and
 borders come from the base map of map 6 (COLORADO_CONTEXT, basemap.gpkg). 17 x 22 in.
+The wall is one flat blue; --folded gives it light and folds, in files of its own.
 --print also writes a PNG at 300 dpi and a PDF to FOLDER; they are too large for git.
 """
 import argparse
@@ -345,7 +346,7 @@ def draw_water(d, steps):
         d.label(x, y + 18, words, 13.5, 'Ink', style='Medium')
 
 
-def draw(stem):
+def draw(stem, folded):
     wall, band, steps, plants = build_wall()
     frame = shapely.box(0, 0, W, H)
     d = Drawing('Uphill Toward Money', W, H, COLORS)
@@ -371,12 +372,17 @@ def draw(stem):
 
         d.layer('Wall')
         foot = shapely.union_all([wall]).intersection(frame)
-        for dx, dy, opacity in ((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)):
+        shadows = (((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)) if folded
+                   else ((9, 7, 14), (5, 4, 20), (2.5, 2, 26)))
+        for dx, dy, opacity in shadows:
             d.shadow(translate(foot, dx, dy), 'Wall shadow', opacity)
-        d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
-        shaded = Path(folder) / 'wall.png'
-        wall_picture(shaded)
-        d.image(shaded, 'Light on the wall')
+        if folded:
+            d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
+            shaded = Path(folder) / 'wall.png'
+            wall_picture(shaded)
+            d.image(shaded, 'Light on the wall')
+        else:
+            d.props(d.shape(path_d(wall, 0), 'Wall', 'Wall'), opacity=86)
         for feet, line in heights(wall).items():
             d.props(d.stroke(line_d(line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
         _, _, base = read_wall()
@@ -425,12 +431,14 @@ def draw(stem):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
+    ap.add_argument('--folded', action='store_true', help='the wall with light and folds')
     args = ap.parse_args()
-    stem = HERE / 'output/uphill-illustrated'
-    draw(stem)
+    name = 'uphill-folded' if args.folded else 'uphill'
+    stem = HERE / f'output/{name}-illustrated'
+    draw(stem, args.folded)
     if args.folder:
         cli = os.environ.get('VECTORCRAFT_CLI') or DEFAULT_CLI
         for kind in ('png', 'pdf'):
             subprocess.run([cli, 'run', '--in', f'{stem}.vectorcraft', '--export',
-                            str(args.folder.expanduser() / f'uphill-print.{kind}'), '--ppi', '300'],
+                            str(args.folder.expanduser() / f'{name}-print.{kind}'), '--ppi', '300'],
                            check=True)

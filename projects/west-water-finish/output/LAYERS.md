@@ -62,10 +62,16 @@
 ## uphill-illustrated.png
 - **Role**: Finished sheet of map 8, "Uphill Toward Money": the Central Arizona Project as a wall as high as its water, on an oblique map seen toward 68°.
 - **Source**: `profile.csv`, `plants.csv`, `relief.png` and `page.py` of `projects/central-arizona-project`; rivers, lakes and borders from the base map of map 6 (`$COLORADO_CONTEXT`, `basemap.gpkg` of `colorado-ledger`).
-- **Processing**: `uv run uphill.py`, about 5 s. The band hangs from the top edge of the wall, so its upper side is the true height. 20 points of width are 1 million acre-feet. State lines are dash and dot on a soft band; the line with Mexico has 2 dots. The box on the small map is the ground of the 4 page corners. The light on the wall is a picture (`wall_picture`): each face is light or dark from the direction of the canal, evened out over 3 miles, and gets darker toward the ground. It shows form only; no number is in the shade. The state names float on a soft shadow in the direction of the wall shadow.
+- **Processing**: `uv run uphill.py`, about 5 s. The band hangs from the top edge of the wall, so its upper side is the true height. 20 points of width are 1 million acre-feet. State lines are dash and dot on a soft band; the line with Mexico has 2 dots. The box on the small map is the ground of the 4 page corners. The state names float on a soft shadow in the direction of the wall shadow.
 - **Rationale**: Made 2026-12-23. The user chose the wall over a staircase below a map, 68° over 5 other views, 2018 over a shortage year, and black and gray over the yellow of map 6 and six other color sets. Blue is only for water. Charcoal and not black, so that the relief shows. The title is from the saying "water flows uphill toward money", which was in print by 1973; the sheet calls it "a saying in the West" and does not credit Reisner, who quotes it.
 - **Limits**: lifts are rounded to 5 feet because they come from a chart. The energy (2.8 million MWh for 1.6 million acre-feet) is what CAP told its board in 2013. Tucson is behind the wall.
 - **Facts**: 2550 x 3300 px PNG, 150 ppi; `.vectorcraft` file next to it (not in git). `--print FOLDER` writes `uphill-print.png` (300 ppi) and `uphill-print.pdf`.
+
+## uphill-folded-illustrated.png
+- **Role**: The second version of the sheet of map 8. Only the wall and its shadow on the land differ from `uphill-illustrated.png`.
+- **Processing**: `uv run uphill.py --folded`. The light on the wall is a picture (`wall_picture`): each face is light or dark from the direction of the canal, evened out over 3 miles, and gets darker toward the ground. It shows form only; no number is in the shade. The shadow on the land is longer.
+- **Rationale**: Made 2026-12-23. The user asked for more depth in the wall, was not sure that this is better, and keeps both versions. No choice yet.
+- **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-folded-print.png` and `.pdf`.
 
 ## Credits of the sheets with hillshade
 - **Sheets**: `rivers-illustrated.png`, `reservoirs-illustrated.png`. Their relief is `relief_national_3km.tif`, which comes from Copernicus GLO-90.
