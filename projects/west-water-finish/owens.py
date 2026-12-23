@@ -173,10 +173,7 @@ def draw_land(d, frame):
     ref = d.stroke(line_d(shapely.line_merge(edge).simplify(.2)), 'State lines', 'Border', 1)
     d.cmd('stroke.set', ids=[ref], dash=[11, 4.5, 0, 4.5])
     line = home.boundary.difference(frame.boundary.buffer(1)).simplify(.15)
-    # The change from land to water shows the coast, so its line is only a hint.
-    sea = ocean.buffer(1.5)
-    d.props(d.stroke(line_d(line.intersection(sea)), 'Coast', 'Line', .8), opacity=45)
-    d.stroke(line_d(line.difference(sea)), 'California', 'Line', 1.6)
+    d.stroke(line_d(line), 'California', 'Line', 1.6)
     rivers = shapely.union_all(natural('Rivers', 'ne_10m_rivers_lake_centerlines',
                                        frame).geometry.values)
     d.props(d.stroke(line_d(rivers.simplify(.15)), 'Rivers', 'River', 1.2), opacity=85)
