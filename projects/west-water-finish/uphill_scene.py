@@ -161,6 +161,7 @@ STYLES = {   # straight: sections and elbows; rings: joints; the rest is the sur
     'soft': dict(straight=False, rings=False, rough=.22, coat=.6, glow=.25, metal=0),
     'rings': dict(straight=False, rings=True, rough=.42, coat=0, glow=.10, metal=0),
     'sections': dict(straight=True, rings=True, rough=.42, coat=0, glow=.10, metal=0),
+    'satin': dict(straight=True, rings=True, rough=.38, coat=0, glow=.10, metal=.28),
     'metal': dict(straight=True, rings=True, rough=.34, coat=0, glow=.10, metal=.55),
 }
 
@@ -203,8 +204,11 @@ def joints(p, r, mat, every):
     if last <= first:
         return []
     count = max(int(round((last - first) / every)), 1)
+    places = np.linspace(first, last, count + 1)
+    if last - first < 2 * r:                       # a short lift has room for one ring
+        places = [far[-1] / 2]
     out = []
-    for d in np.linspace(first, last, count + 1):
+    for d in places:
         a, b = (np.array([np.interp(d + e, far, p[:, j]) for j in range(3)])
                 for e in (-.13 * r, .13 * r))
         out.append(cylinder(a, b, 1.09 * r, mat, 'joint'))

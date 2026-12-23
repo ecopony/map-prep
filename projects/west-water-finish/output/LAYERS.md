@@ -84,7 +84,13 @@
 - **Processing**: `uv run uphill_3d.py --mix`. Blender draws the wall, the pipe and their shadow on a clear ground (shadow catcher). `screen_shadow` changes the shadow from linear light to screen colors; without it the shadow is almost black. The canal is evened out by distance, not by row, because rows are far apart in the tunnels and the pipe turned back on itself there.
 - **Rationale**: Made 2026-12-23. The user liked the 3D water, but the land of the full 3D version is flat and gray. The sun is higher than in the full 3D version, so the shadow is shorter and the land stays visible.
 - **Facts**: rendered at 300 ppi, 96 samples. `--print FOLDER` writes `uphill-mix-print.png` and `.pdf`. The render and the `.blend` file are not in git.
-- **Look of the pipe**: `--style` takes a name from `STYLES` in `uphill_scene.py`. `--test` renders one part of the page in several styles at low quality, about 6 seconds each, to `uphill-test.png` (not in git). The user said that `soft` looks like toothpaste; no new style is chosen yet.
+- **Look of the pipe**: `--style` takes a name from `STYLES` in `uphill_scene.py`. `--test` renders one part of the page in several styles at low quality, about 6 seconds each, to `uphill-test.png` (not in git). The user said that `soft` looks like toothpaste and chose a look between `sections` and `metal` on 2026-12-23. That is `satin`: straight sections with thin joint rings and a little metal. The rings are 9% wider than the pipe; the pipe itself has the true width. The sections stay within 0.16 of the pipe radius of the path.
+
+## uphill-mix-tan-illustrated.png
+- **Role**: `uphill-mix-illustrated.png` on tan desert land, with clay and cream rays and a copper star, nearer to the colors of the Arizona flag.
+- **Processing**: `uv run uphill_3d.py --mix --look tan --reuse`, about 10 seconds. It uses the last render again, because the land is not in the render. `TAN` in `uphill.py` holds the colors; the black shadow of the render gets the brown shadow color.
+- **Rationale**: Made 2026-12-23, asked for by the user next to the charcoal version. Sand with a little pink: the user wants no yellow paper after map 6 and rejected darker browns before. Not chosen yet.
+- **Facts**: `--print FOLDER` writes `uphill-mix-tan-print.png` and `.pdf`.
 
 ## uphill-3d-illustrated.png
 - **Role**: A trial of map 8 with the land, the wall and the water as a 3D model in Blender. Labels, panel and numbers are those of `uphill.py`.

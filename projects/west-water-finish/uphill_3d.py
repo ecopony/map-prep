@@ -1,7 +1,8 @@
 """Map 8 with the land, the wall and the water as a 3D model, rendered in Blender.
 
     uv run uphill_3d.py --test soft rings sections metal
-    uv run uphill_3d.py [--mix] [--style sections] [--ppi 100] [--samples 64] [--draft] [--print FOLDER]
+    uv run uphill_3d.py [--mix] [--style metal] [--ppi 100] [--samples 64] [--draft]
+                        [--look tan] [--reuse] [--print FOLDER]
 
 Run model.py of projects/central-arizona-project first. The labels, the panel and the numbers
 are those of uphill.py. --mix takes only the wall, the water and their shadow from Blender, and
@@ -47,6 +48,17 @@ def screen_shadow(path):
     clear = 1 - image[..., 3] / 255
     image[..., 3] = np.where(shade, np.round(255 * (1 - clear ** (1 / 2.2))), image[..., 3])
     Image.fromarray(image).save(path)
+
+
+def tinted(path, folder):
+    """The render with its black shadow in the shadow color of the sheet."""
+    image = np.array(Image.open(path))
+    shade = (image[..., :3].max(-1) < 10) & (image[..., 3] < 255)
+    color = uphill.COLORS['Shadow']
+    image[shade, :3] = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+    out = Path(folder) / 'tinted.png'
+    Image.fromarray(image).save(out)
+    return out
 
 
 def render(name, ppi, samples, mix, styles, crop=None):
@@ -106,20 +118,27 @@ if __name__ == '__main__':
     ap.add_argument('--draft', action='store_true')
     ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
     ap.add_argument('--mix', action='store_true', help='only the blue parts from Blender')
-    ap.add_argument('--style', default='soft', help='the look of the pipe; see STYLES')
+    ap.add_argument('--style', default='satin', help='the look of the pipe; see STYLES')
     ap.add_argument('--test', nargs='+', metavar='STYLE',
                     help='fast: one part of the page in these styles, to output/uphill-test.png')
+    ap.add_argument('--look', default='charcoal', choices=uphill.LOOKS, help='with --mix')
+    ap.add_argument('--reuse', action='store_true', help='draw with the last render, no Blender')
     args = ap.parse_args()
     if args.test:
         test(OUT / 'uphill-test.png', args.test, 130, 16)
         raise SystemExit
     name = 'uphill-mix' if args.mix else 'uphill-3d'
     picture = OUT / f'{name}-render.png'
-    render(name, args.ppi, args.samples, args.mix, {args.style: picture})
+    if not args.reuse:
+        render(name, args.ppi, args.samples, args.mix, {args.style: picture})
+    if args.mix and args.look != 'charcoal':
+        uphill.use(args.look)
+        name += f'-{args.look}'
     if not args.draft:
         stem = OUT / f'{name}-illustrated'
         if args.mix:
-            uphill.draw(stem, model=picture, flag=True)
+            with tempfile.TemporaryDirectory() as folder:
+                uphill.draw(stem, model=tinted(picture, folder), flag=True)
         else:
             uphill.draw(stem, scene=picture)
         if args.folder:

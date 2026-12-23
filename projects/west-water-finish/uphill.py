@@ -38,11 +38,31 @@ MAF = 20                               # points of width for 1 million acre-feet
 FOOT = page.FOOT_UP
 LAKE = 448                             # feet, as in main.py
 
-GROUND, DARK, BRIGHT = '#38393a', '#101011', '#8b8c8e'
-COLORS = {'Ground': GROUND, 'Ink': '#F4F4F2', 'Soft ink': '#B9BABB', 'Faint': '#77797B', 'State name': '#D2D3D3',
-          'Water': '#A9E0F4', 'Wall': '#2F7FA3', 'Wall line': '#7FC0DA', 'River': '#5F7F8D',
-          'Border': '#9A9B9D', 'Shadow': '#000000', 'Panel': '#222324',
-          'Soft shadow': '#000000', 'Line': '#1B1C1D'}
+# Relief: flat ground, shade, light. Names that charcoal shares keep one color, such as the water.
+RELIEF = {'charcoal': ('#38393a', '#101011', '#8b8c8e'), 'tan': ('#CDB297', '#74533F', '#F3E6D4')}
+CHARCOAL = {'Ground': '#38393a', 'Ink': '#F4F4F2', 'Soft ink': '#B9BABB', 'Faint': '#77797B',
+            'State name': '#D2D3D3', 'Water': '#A9E0F4', 'Wall': '#2F7FA3', 'Wall line': '#7FC0DA',
+            'River': '#5F7F8D', 'Border': '#9A9B9D', 'Shadow': '#000000', 'Panel': '#222324',
+            'Soft shadow': '#000000', 'Line': '#1B1C1D', 'On wall': '#F4F4F2', 'Number': '#A9E0F4',
+            'Title': '#A9E0F4', 'Star': '#A9E0F4', 'Star edge': '#A9E0F4', 'Ray dark': '#000000',
+            'Ray light': '#F4F4F2'}
+# Sand with a little pink: the user wants no yellow paper after map 6, and rejected dark browns.
+TAN = {**CHARCOAL, 'Ground': '#CDB297', 'Ink': '#2A201B', 'Soft ink': '#5E4A3B', 'Faint': '#B9977A',
+       'State name': '#46342A', 'River': '#3F7C98', 'Border': '#6E5646', 'Shadow': '#3A2416',
+       'Panel': '#F1E6D7', 'Soft shadow': '#5A3E2B', 'Line': '#FBF3E7', 'Number': '#17506E',
+       'Title': '#1D6186', 'Star': '#C8632B', 'Star edge': '#FFF6E6', 'Ray dark': '#A5482A',
+       'Ray light': '#FFF3DC'}
+LOOKS = {'charcoal': CHARCOAL, 'tan': TAN}
+COLORS = dict(CHARCOAL)
+LOOK = {'name': 'charcoal'}
+
+
+def use(look):
+    """Choose the colors of the sheet, before draw()."""
+    COLORS.update(LOOKS[look])
+    LOOK['name'] = look
+
+
 
 degrees = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
 CITIES = {'Phoenix': (-112.07, 33.45), 'Tucson': (-110.97, 32.22), 'Yuma': (-114.62, 32.69)}
@@ -77,7 +97,7 @@ def ground_picture(path):
         raise SystemExit('relief.png is for another page. Run relief.py again.')
     shade = (np.asarray(relief, np.float32) - 127.5) / 255
     rgb = [np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
-           for c in (GROUND, DARK, BRIGHT)]
+           for c in RELIEF[LOOK['name']]]
     down = np.clip(-shade / .26, 0, 1)[..., None]
     up = np.clip(shade / .11, 0, 1)[..., None]
     Image.fromarray(np.uint8(rgb[0] + (rgb[1] - rgb[0]) * down + (rgb[2] - rgb[0]) * up)).save(
@@ -195,17 +215,17 @@ def draw_plants(d, steps, plants):
     for i, ((x, y, thick), p) in enumerate(zip(steps, plants.itertuples())):
         if i == 0:
             halo(d, x - 24, y + 22, p.plant, 23, style='SemiBold', justify='right')
-            halo(d, x - 24, y + 49, lift(p), 25, 'Water', style='Bold', justify='right')
+            halo(d, x - 24, y + 49, lift(p), 25, 'Number', style='Bold', justify='right')
         elif i < 5:
             dx, dy = {1: (-20, -26), 2: (-20, -22), 3: (-26, 6), 4: (-14, -24)}[i]
             halo(d, x + dx, y + dy, p.plant, 15, style='Medium', justify='right')
-            halo(d, x + dx, y + dy + 18, lift(p), 16, 'Water', style='Bold', justify='right')
+            halo(d, x + dx, y + dy + 18, lift(p), 16, 'Number', style='Bold', justify='right')
         else:
             ty = last_y + (len(steps) - 1 - i) * 25
             tx = steps[5][0] - 78 + (i - 5) * 13
             d.props(d.stroke(f'M{tx + 7:.1f} {ty - 5:.1f}L{x:.1f} {y:.1f}', f'To {p.plant}',
                              'Soft ink', .7), opacity=80)
-            halo(d, tx, ty, lift(p), 15.5, 'Water', style='Bold', justify='right')
+            halo(d, tx, ty, lift(p), 15.5, 'Number', style='Bold', justify='right')
             halo(d, tx - 62, ty, p.plant, 15, style='Medium', justify='right')
 
 
@@ -216,6 +236,8 @@ def draw_places(d):
         # The name floats above the land: the light of the wall, and a soft edge in 4 steps.
         for weight, opacity in ((6.5, 9), (4.6, 11), (2.8, 14), (1.2, 17)):
             ref = d.label(x + 5, y + 6.5, name, 16, 'Shadow', **style)
+            if LOOK['name'] == 'tan':              # dark letters need a lighter shadow
+                opacity *= .55
             d.multiply(d.outline(ref, 'Shadow', weight, join='round'), opacity)
         d.label(x, y, name, 16, 'State name', **style)
 
@@ -229,7 +251,8 @@ def draw_rays(d):
         ray = shapely.Polygon([(x, y), (x + far * np.cos(a), y + far * np.sin(a)),
                                (x + far * np.cos(b), y + far * np.sin(b))])
         ray = ray.intersection(shapely.box(0, 0, W, H))
-        color, opacity = ('Shadow', 13) if i % 2 == 0 else ('Ink', 6.5)   # 7 red, 6 gold on the flag
+        strong = {'charcoal': (13, 6.5), 'tan': (15, 24)}[LOOK['name']]
+        color, opacity = ('Ray dark', strong[0]) if i % 2 == 0 else ('Ray light', strong[1])   # 7 red, 6 gold on the flag
         d.props(d.shape(path_d(ray, 0), f'Ray {i + 1}', color), opacity=opacity)
 
 
@@ -244,34 +267,37 @@ def draw_cities(d, flag=False):
     for name, lonlat in CITIES.items():
         x, y = place(lonlat)
         if flag and name == 'Phoenix':
-            d.shape(path_d(star(x, y, 13), 0), 'Star', 'Water')
+            ref = d.shape(path_d(star(x, y, 13), 0), 'Star', 'Star')
+            if LOOK['name'] != 'charcoal':
+                d.outline(ref, 'Star edge', 1.1, join='miter')
         else:
-            d.dot(x, y, 4, name, 'Ink', 'Ground', 1)
+            d.dot(x, y, 4, name, 'On wall' if name == 'Tucson' else 'Ink', 'Ground', 1)
         dx, dy, justify = {'Phoenix': (10, 14, 'left'), 'Tucson': (-10, 5, 'right'),
                            'Yuma': (-10, 6, 'right')}[name]
         if flag and name == 'Phoenix':
             dx, dy = 16, 17
         style = dict(font='Baskerville', style='Italic', justify=justify)
-        if name == 'Tucson':
-            d.label(x + dx, y + dy, name, 19, **style)
+        if name == 'Tucson' or (name == 'Phoenix' and LOOK['name'] == 'tan'):   # wall or shadow
+            d.label(x + dx, y + dy, name, 19, 'On wall', **style)
         else:
             halo(d, x + dx, y + dy, name, 19, **style)
 
 
 def draw_north(d, x, y, long=58):
     """A plain arrow to the north. In this view north is to the left and a little up."""
+    strong = 65 if LOOK['name'] == 'charcoal' else 90
     b = np.radians(page.VIEW)
     way = np.array([-np.sin(b), -page.TILT * np.cos(b)])
     way /= np.hypot(*way)
     side = np.array([-way[1], way[0]])
     tail, tip = np.array([x, y]) - way * long / 2, np.array([x, y]) + way * long / 2
     d.props(d.stroke('M{:.1f} {:.1f}L{:.1f} {:.1f}'.format(*tail, *tip), 'North', 'Soft ink', 1.1),
-            opacity=65)
+            opacity=strong)
     barbs = [tip - way * 9 + side * 4.5, tip, tip - way * 9 - side * 4.5]
-    d.props(d.stroke(line_d(shapely.LineString(barbs)), 'North head', 'Soft ink', 1.1), opacity=65)
+    d.props(d.stroke(line_d(shapely.LineString(barbs)), 'North head', 'Soft ink', 1.1), opacity=strong)
     at = tip + way * 13
     d.props(d.label(at[0], at[1] + 5, 'N', 14, 'Soft ink', style='Medium', justify='center'),
-            opacity=75)
+            opacity=strong + 10)
 
 
 def small_map(d, x0, y0, wide):
@@ -294,7 +320,7 @@ def small_map(d, x0, y0, wide):
         d.outline(ref, 'Panel', .8, join='round')
     line, _, _ = read_wall()
     route = shapely.LineString(small(line[['x', 'y']].drop_duplicates().to_numpy())).simplify(.2)
-    d.stroke(line_d(route), 'Aqueduct', 'Water', 2)
+    d.stroke(line_d(route), 'Aqueduct', 'Number', 2)
     x, y = small([degrees(-111.65, 35.05)])[0]
     d.props(d.label(x, y + 4, 'AZ', 12, 'Ink', style='Medium', justify='center', tracking=120),
             opacity=65)
@@ -366,8 +392,8 @@ def draw_water(d, steps):
              (steps[6][0] + 14, steps[6][1] + 94, '', 'of Pinal County'))
     for x, y, number, words in notes:
         if number:
-            d.label(x, y, number, 21, 'Ink', style='Bold')
-        d.label(x, y + 18, words, 13.5, 'Ink', style='Medium')
+            d.label(x, y, number, 21, 'On wall', style='Bold')
+        d.label(x, y + 18, words, 13.5, 'On wall', style='Medium')
 
 
 def draw_land(d):
@@ -441,22 +467,22 @@ def draw(stem, folded=True, scene=None, model=None, flag=False):
         end_x, end_y = base[-1]
         last = pd.read_csv(CAP / 'output/profile.csv').level_ft.iloc[-1]
         halo(d, end_x + 8, end_y - (last - LAKE) * FOOT + 2, f'{5 * round(last / 5):,.0f} ft', 19,
-             'Water', style='Bold')
+             'Number', style='Bold')
         x, y = base[0]
         halo(d, x + 4, y + 26, 'Lake Havasu, on the Colorado River', 16, style='SemiBold')
-        halo(d, x + 4, y + 45, '450 ft above the sea', 14, 'Water', style='Bold')
+        halo(d, x + 4, y + 45, '450 ft above the sea', 14, 'Number', style='Bold')
         for feet in (1000, 1500, 2000, 2500):
             top = end_y - (feet - LAKE) * FOOT
             halo(d, end_x + 8, top + 4, f'{feet:,}', 12, 'Soft ink')
 
         d.layer('Title')
-        illustrated.lettering(d, 60, 116, 'UPHILL TOWARD MONEY', 62, 'Water', 'left',
+        illustrated.lettering(d, 60, 116, 'UPHILL TOWARD MONEY', 62, 'Title', 'left',
                               'Phosphate', 'Inline')
         for i, s in enumerate((
                 'The Central Arizona Project takes water from the Colorado River and lifts it over the',
                 'desert to Phoenix, Tucson and the farms between them, along 336 miles of canal.')):
             halo(d, 62, 156 + i * 24, s, 18, style='Medium')
-        halo(d, 62, 226, '“Water flows uphill toward money.”', 21, 'Water', font='Baskerville',
+        halo(d, 62, 226, '“Water flows uphill toward money.”', 21, 'Number', font='Baskerville',
              style='Italic')
         halo(d, 62, 246, 'A saying in the West', 13, 'Soft ink')
 
