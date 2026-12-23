@@ -21,10 +21,10 @@
 
 ## profile.csv
 - **Role**: The wall: one row for each 400 m, with mile, x, y, ground and water level.
-- **Processing**: The ground on the line, a median of 31 rows, then the nearest line that never rises.
+- **Processing**: The ground on the line, a median of 31 rows, then the nearest line that never rises. At the end of the line `with_plants` puts in known levels: 3,033 ft at Fairmont Reservoir (spill level, LADWP daily report), a drop of 935 ft at San Francisquito plant 1 (planned head, Los Angeles Public Library, DWP photos) and 540 ft at plant 2 (head as rebuilt, CSUN Water Works; the plan has 570). The level is flat between the plants, which leaves out small losses.
 - **Rationale**: Made 2026-12-23. The water runs by gravity, so ground above the line is a tunnel and ground below it is a siphon.
-- **Checks**: About 3,764 feet at Haiwee, the full level of the reservoir in Bulletin 580-L.
-- **Limits**: **An estimate, not a survey.** The 2 large steps near mile 215 are the San Francisquito power plants. Print rounded numbers.
+- **Checks** *(2026-12-23)*: 3,755 ft at North Haiwee; LADWP measured 3,757 that day, and the spill level is 3,760. After plant 1 the level is 2,098 ft and the canyon floor is 2,102. After plant 2 it is 1,558 and the floor 1,560. The first version had a slope in place of the 2 drops and was up to about 430 ft too high.
+- **Limits**: **An estimate, not a survey.** At South Haiwee the line is 23 to 39 ft lower than the reservoir. The heads are from search results for the 2 collections, not from the documents. The end, 1,456 ft, has no second source. Print rounded numbers.
 
 ## lake_dem.tif
 - **Role**: Ground around the lake, 60 m cells, metres. Copernicus GLO-90.

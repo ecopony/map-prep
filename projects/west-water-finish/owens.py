@@ -56,14 +56,14 @@ CUTS = {'skin': {'color': '#A3A596', 'skin': 11, 'base': -40},
                   'lines': {'every': 13, 'width': 1.1, 'color': '#C9CCC0'}},
         'fade': {'color': '#8D9286', 'base': -90, 'fade': True}}
 CREDIT = ('Aqueduct: California Department of Water Resources (CC BY).',
-          'Height of the water: estimated from the ground. Lake levels and',
-          'area: U.S. Geological Survey, Bulletin 580-L. Water and power: Los',
-          'Angeles Department of Water and Power; average of 1992-2024, with',
-          'the Mono Basin. Dry date: Great Basin Unified Air Pollution Control',
-          'District. Relief: produced using Copernicus WorldDEM-90 © DLR e.V.',
-          '2010-2014 and © Airbus Defence and Space GmbH 2014-2018',
-          'provided under COPERNICUS by the European Union and ESA; all',
-          'rights reserved. Coast, rivers and borders: Natural Earth.',
+          'Height of the water: estimated from the ground, reservoir levels and',
+          'the drop at 2 power plants. Lake: U.S. Geological Survey, Bulletin',
+          '580-L. Water: Los Angeles Department of Water and Power, average of',
+          '1992-2024, with the Mono Basin. Dry date: Great Basin Unified Air',
+          'Pollution Control District. Relief: produced using Copernicus',
+          'WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space',
+          'GmbH 2014-2018 provided under COPERNICUS by the European Union',
+          'and ESA; all rights reserved. Coast, rivers and borders: Natural Earth.',
           'Map by Edward Copony.')
 degrees = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
 
@@ -195,8 +195,9 @@ def places(d, hidden):
              **style)
     halo(d, *place((-120.75, 37.0)), 'CALIFORNIA', 17, style='SemiBold', justify='center',
          tracking=420)
-    for name, x, y in (('NEVADA', 1096, 770), ('PACIFIC', 104, 236), ('OCEAN', 104, 256)):
-        d.props(d.label(x, y, name, 14, 'Line', style='SemiBold', justify='center', tracking=380),
+    for name, x, y, side in (('NEVADA', 1184, 770, 'right'), ('PACIFIC', 104, 236, 'center'),
+                             ('OCEAN', 104, 256, 'center')):
+        d.props(d.label(x, y, name, 14, 'Line', style='SemiBold', justify=side, tracking=380),
                 opacity=85)
 
 
@@ -317,7 +318,7 @@ def draw(stem, inset=None, model=None):
         x, y = (foot[i] + top[i]) / 2
         d.label(x, y - 12, '0.25', 30, 'On wall', style='Bold', justify='center')
         d.label(x, y + 10, 'million acre-feet a year,', 14.5, 'On wall', style='Medium', justify='center')
-        d.label(x, y + 28, 'with no pumps', 14.5, 'On wall', style='Medium', justify='center')
+        d.label(x, y + 28, 'moved by gravity alone', 14.5, 'On wall', style='Medium', justify='center')
 
         d.layer('Title')
         for i, s in enumerate(('THERE', 'IT IS.', 'TAKE IT.')):

@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import rasterio
 import shapely
+from pyproj import Transformer
 from rasterio.features import shapes
 from rasterio.merge import merge
 from rasterio.warp import Resampling, reproject
@@ -77,6 +78,33 @@ def route():
     return line[keep], far[keep]
 
 
+# Known water levels at the end of the line. The ground cannot show the two power plants: a median
+# makes a slope of each drop. Fairmont is the spill level of the reservoir (LADWP daily report);
+# the drops are the static heads: 935 feet as planned (Los Angeles Public Library, DWP photos) and
+# 540 as rebuilt (CSUN, Water Works; the plan has 570). The canyon floor at the plants agrees.
+FAIRMONT = (-118.43, 34.704, 3033)
+PLANTS = ((-118.4545, 34.5903, 935), (-118.5245, 34.5341, 540))
+
+
+def with_plants(level, mile, xy):
+    """The level with the two drops in San Francisquito Canyon, each in half a mile."""
+    to_page = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
+
+    def row(lon, lat):
+        return int(np.hypot(*(xy - to_page(lon, lat)).T).argmin())
+    level = level.copy()
+    at, feet = row(*FAIRMONT[:2]), FAIRMONT[2]
+    start = int(np.searchsorted(mile, mile[at] - 20))
+    level[start:at] = np.interp(mile[start:at], [mile[start], mile[at]], [level[start], feet])
+    for lon, lat, head in PLANTS:
+        foot = row(lon, lat)
+        level[at:foot - 1] = feet
+        level[foot - 1] = feet - head / 2
+        at, feet = foot, feet - head
+    level[at:] = np.minimum(level[at:], feet)
+    return level
+
+
 def never_up(v):
     """The nearest line that never rises, by medians: pools of rows that break the rule."""
     pools = []
@@ -100,7 +128,8 @@ def main():
     rc = [(to.f - xy[:, 1]) / 90 - .5, (xy[:, 0] - to.c) / 90 - .5]
     land = ndimage.map_coordinates(dem, rc, order=1) * FEET
     level = np.minimum(never_up(ndimage.median_filter(land, 31)), INTAKE)
-    level = ndimage.gaussian_filter1d(level, 2)
+    level = with_plants(ndimage.gaussian_filter1d(level, 2), at / MILE, xy)
+    assert (np.diff(level) <= 0).all(), 'the water goes up'
     profile = pd.DataFrame({'mile': at / MILE, 'x': xy[:, 0], 'y': xy[:, 1],
                             'ground_ft': land, 'level_ft': level}).round(2)
     profile.to_csv(OUT / 'profile.csv', index=False)
