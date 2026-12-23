@@ -1,6 +1,6 @@
 # owens-aqueduct — layer documentation
 
-**Map**: Water in the American West, Act II, map 9: Owens Valley to Los Angeles. The sheet draws the aqueduct as a wall that falls to the city, seen toward 314°, with Owens Lake enlarged as a cut block (brief: `brain/projects/mapmaking/projects/west-water-owens-aqueduct/brief.md`).
+**Map**: Water in the American West, Act II, map 9: Owens Valley to Los Angeles. The sheet draws the aqueduct as a wall that falls to the city, seen toward 324°, with Owens Lake enlarged as a cut block (brief: `brain/projects/mapmaking/projects/west-water-owens-aqueduct/brief.md`).
 **Script**: `main.py`, then `block.py` and `relief.py`; `page.py` is the oblique page (branch `worktree-map-9-owens-aqueduct`, 2026-12-23). `OWENS_DIR` has the source files, `COP90_DIR` the elevation tiles.
 **Overview**: The aqueduct as one line in flow order with an estimated water level, the shores of the lake at 3 dates, and the block of land for Blender. EPSG:26911.
 
@@ -31,7 +31,7 @@
 
 ## block.npz
 - **Role**: The cut block for `owens_scene.py`: ground, bed and aqueduct in page points of `page.LAKE`.
-- **Processing**: `block.py`. The basin is 113 times too deep, the same factor as the wall. The ponds on the bed are smoothed away. Heights above the lake are pressed, at most 2,300 m x page scale.
+- **Processing**: `block.py`. The basin is about 150 times too deep, the same factor as the wall. The ponds on the bed are smoothed away. Heights above the lake are pressed, at most 2,300 m x page scale.
 - **Rationale**: Made 2026-12-23 for the inset that the user asked for: a cut block with an empty basin.
 - **Limits**: 28 feet at the deepest place; the survey has 29.6. The mountains on the block have no true height scale. Not in git.
 

@@ -46,13 +46,16 @@ COLORS = {'Ground': '#C6C6B8', 'Ink': '#23262A', 'Soft ink': '#4C5350', 'Faint':
           'River': '#3F7C98', 'Ocean': '#8FB0BD', 'Border': '#63695F', 'Shadow': '#2B3230',
           'Panel': '#EFEEE5', 'Soft shadow': '#4C5550', 'Line': '#FAF9F2', 'On wall': '#F4F4F2',
           'Number': '#17506E', 'Title': '#1D6186', 'Salt': '#FBF8F0', 'Shore': '#B4532A'}
-CREDIT = ('Aqueduct: California Department of Water Resources (CC BY). Height of the water: estimated',
-          'from the ground. Lake levels and area: U.S. Geological Survey, Bulletin 580-L. Water and power:',
-          'Los Angeles Department of Water and Power; average of 1992-2024, with the Mono Basin.',
-          'Dry date: Great Basin Unified Air Pollution Control District. Relief: produced using',
-          'Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH',
-          '2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.',
-          'Coast, rivers and borders: Natural Earth. Map by Edward Copony.')
+CREDIT = ('Aqueduct: California Department of Water Resources (CC BY).',
+          'Height of the water: estimated from the ground. Lake levels and',
+          'area: U.S. Geological Survey, Bulletin 580-L. Water and power: Los',
+          'Angeles Department of Water and Power; average of 1992-2024, with',
+          'the Mono Basin. Dry date: Great Basin Unified Air Pollution Control',
+          'District. Relief: produced using Copernicus WorldDEM-90 © DLR e.V.',
+          '2010-2014 and © Airbus Defence and Space GmbH 2014-2018',
+          'provided under COPERNICUS by the European Union and ESA; all',
+          'rights reserved. Coast, rivers and borders: Natural Earth.',
+          'Map by Edward Copony.')
 degrees = Transformer.from_crs(4326, page.CRS, always_xy=True).transform
 
 
@@ -138,7 +141,7 @@ def pipe(d, line, wide, name):
 def natural(theme, layer, frame, on=page.MAIN):
     folder = Path(os.environ['NATURAL_EARTH_DIR']) / theme / layer
     g = gpd.read_file(folder / f'{layer}.shp')
-    lonlat = shapely.box(-127, 30, -109, 43)
+    lonlat = shapely.box(-131, 26, -105, 48)
     g = g[g.intersects(lonlat)].copy()
     g['geometry'] = shapely.make_valid(g.geometry.values)
     g['geometry'] = g.geometry.intersection(lonlat)
@@ -152,14 +155,17 @@ def draw_land(d, frame):
     ocean = shapely.union_all(natural('Ocean', 'ne_10m_ocean', frame).geometry.values)
     d.props(d.shape(path_d(ocean, 1), 'Ocean', 'Ocean'), opacity=92)
     states = natural('StatesProvinces', 'ne_10m_admin_1_states_provinces', frame)
-    edge = shapely.union_all(shapely.boundary(states.geometry.values))
-    edge = edge.difference(ocean.buffer(2)).difference(frame.boundary.buffer(1))
-    if 'Multi' in edge.geom_type or 'Collection' in edge.geom_type:
-        edge = shapely.line_merge(shapely.union_all([g for g in shapely.get_parts(edge)
-                                                     if 'Line' in g.geom_type]))
-    ref = d.stroke(line_d(edge.simplify(.2)), 'State lines', 'Border', 1.1)
+    home = states[states.name == 'California'].geometry.union_all()
+    away = states[states.name != 'California'].geometry.union_all()
+    d.shadow(away.difference(home), 'Neighbors', 30)
+    edge = shapely.union_all(shapely.boundary(states[states.name != 'California'].geometry.values))
+    edge = edge.difference(home.buffer(1.5)).difference(ocean.buffer(2))
+    edge = edge.difference(frame.boundary.buffer(1))
+    ref = d.stroke(line_d(shapely.line_merge(edge).simplify(.2)), 'State lines', 'Border', 1)
     d.cmd('stroke.set', ids=[ref], dash=[11, 4.5, 0, 4.5])
-    d.props(ref, opacity=80)
+    line = home.boundary.difference(frame.boundary.buffer(1)).simplify(.15)
+    d.props(d.stroke(line_d(line), 'California, band', 'Line', 6), opacity=22)
+    d.stroke(line_d(line), 'California', 'Line', 1.8)
     rivers = shapely.union_all(natural('Rivers', 'ne_10m_rivers_lake_centerlines',
                                        frame).geometry.values)
     d.props(d.stroke(line_d(rivers.simplify(.15)), 'Rivers', 'River', 1.2), opacity=85)
@@ -168,18 +174,21 @@ def draw_land(d, frame):
 def places(d, hidden):
     style = dict(font='Baskerville', style='Italic')
     for name, lonlat in {'Los Angeles': (-118.24, 34.05), 'Bakersfield': (-119.02, 35.37),
-                         'Fresno': (-119.77, 36.75), 'Mojave': (-118.17, 35.05),
-                         'San Francisco': (-122.42, 37.77)}.items():
+                         'Fresno': (-119.77, 36.75), 'San Francisco': (-122.42, 37.77),
+                         'Sacramento': (-121.49, 38.58), 'San Diego': (-117.16, 32.72),
+                         'Las Vegas': (-115.14, 36.17)}.items():
         x, y = place(lonlat)
-        if hidden.contains(shapely.Point(x, y)) or not (20 < x < W - 90 and 270 < y < H - 60):
+        if hidden.contains(shapely.Point(x, y)) or not (20 < x < W - 90 and 20 < y < H - 60):
             continue
-        d.dot(x, y, 4, name, 'Ink', 'Ground', 1)
-        halo(d, x + 10, y + 6, name, 18, **style)
-    for name, lonlat in {'CENTRAL VALLEY': (-120.15, 36.35), 'MOJAVE DESERT': (-117.55, 34.45),
-                         'PACIFIC OCEAN': (-119.2, 33.6)}.items():
-        x, y = place(lonlat)
-        if 90 < x < W - 90 and 270 < y < H - 60:
-            halo(d, x, y, name, 14, 'Soft ink', style='SemiBold', justify='center', tracking=380)
+        d.dot(x, y, 3.6, name, 'Ink', 'Ground', 1)
+        west = name == 'San Francisco'
+        halo(d, x + (-10 if west else 10), y + 6, name, 17, justify='right' if west else 'left',
+             **style)
+    halo(d, *place((-120.75, 37.0)), 'CALIFORNIA', 17, style='SemiBold', justify='center',
+         tracking=420)
+    for name, x, y in (('NEVADA', 1096, 770), ('PACIFIC', 104, 236), ('OCEAN', 104, 256)):
+        d.props(d.label(x, y, name, 14, 'Line', style='SemiBold', justify='center', tracking=380),
+                opacity=85)
 
 
 def north(d, x, y, long=54):
@@ -195,36 +204,27 @@ def north(d, x, y, long=54):
     d.label(at[0], at[1] + 5, 'N', 14, 'Soft ink', style='Medium', justify='center')
 
 
-def locator(d, x0, y0, tall):
-    """The West Coast with north up: California, the aqueduct, and the ground of the page."""
-    left, right, low, top = -330000, 1010000, 3560000, 4690000
-    k = tall / (top - low)
+def locator(d, x0, y0, wide):
+    """The lower 48 with north up, California dark, and the ground of the page."""
+    albers = Transformer.from_crs(4326, 5070, always_xy=True).transform
+    path = Path(os.environ['NATURAL_EARTH_DIR']) / 'StatesProvinces/ne_50m_admin_1_states_provinces_lakes'
+    g = gpd.read_file(path / f'{path.name}.shp')
+    g = g[(g.iso_a2 == 'US') & ~g.name.isin(['Alaska', 'Hawaii'])].to_crs(5070)
+    left, low, right, top = g.total_bounds
+    k = wide / (right - left)
 
     def small(xy):
-        xy = np.asarray(xy, float)
         return np.column_stack((x0 + (xy[:, 0] - left) * k, y0 + (top - xy[:, 1]) * k))
-    window = shapely.box(left, low, right, top)
-    box = shapely.box(x0, y0, x0 + (right - left) * k, y0 + tall)
-    d.shape(path_d(box, 0), 'Locator sea', 'Ocean')
-    for s in natural('StatesProvinces', 'ne_10m_admin_1_states_provinces', None).itertuples():
-        g = shapely.transform(s.geometry.intersection(window), small).simplify(.15)
-        if not g.is_empty:
-            ref = d.shape(path_d(g, .5), s.name, 'Faint' if s.name == 'California' else 'Ground')
-            d.outline(ref, 'Panel', .8, join='round')
-    line, _, _ = read_wall()
-    d.stroke(line_d(shapely.LineString(small(line[['x', 'y']].to_numpy())).simplify(.2)),
-             'Aqueduct', 'Number', 2.2)
-    area = shapely.Polygon(small(page.MAIN.to_ground([(0, 0), (W, 0), (W, H), (0, H)])))
-    area = area.intersection(box)
-    d.props(d.shape(path_d(area, 0), 'Area of the sheet', 'Ink'), opacity=13)
-    d.props(d.stroke(path_d(area, 0), 'Edge of the sheet', 'Ink', .9), opacity=70)
-    for s, lonlat in {'CA': (-121.6, 39.3), 'NV': (-116.6, 39.6)}.items():
-        x, y = small([degrees(*lonlat)])[0]
-        d.props(d.label(x, y + 4, s, 12, 'Ink', style='Medium', justify='center', tracking=120),
-                opacity=65)
-    x, y = small([degrees(-118.24, 34.05)])[0]
-    d.dot(x, y, 2.6, 'Los Angeles', 'Ink', 'Panel', .7)
-    return box
+    for s in g.itertuples():
+        ref = d.shape(path_d(shapely.transform(s.geometry, small).simplify(.1), .3), s.name,
+                      'Number' if s.name == 'California' else 'Faint')
+        d.outline(ref, 'Panel', .6, join='round')
+    edge = np.array([(x, y) for x, y in shapely.get_coordinates(shapely.segmentize(
+        shapely.box(0, 0, W, H).exterior, 60))])
+    lonlat = Transformer.from_crs(page.CRS, 4326, always_xy=True).transform(
+        *page.MAIN.to_ground(edge).T)
+    area = shapely.Polygon(small(np.column_stack(albers(*lonlat))))
+    d.props(d.stroke(path_d(area, 0), 'Edge of the sheet', 'Ink', .9), opacity=75)
 
 
 # ---------- the lake ----------
@@ -259,7 +259,7 @@ def draw(stem, inset=None):
         draw_land(d, frame)
         d.layer('Places')
         places(d, wall.buffer(6))
-        north(d, 1150, 1500)
+        north(d, 86, 1140)
 
         d.layer('Wall')
         for dx, dy, opacity in ((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)):
@@ -292,40 +292,39 @@ def draw(stem, inset=None):
         d.layer('Labels')
         at = lambda mile: int(np.argmin(abs(line.mile - mile)))
         x, y = top[0]
-        halo(d, x + 6, y - 38, 'Intake on the Owens River', 18, style='SemiBold', justify='right')
-        halo(d, x + 6, y - 16, '3,810 ft above the sea', 16, 'Number', style='Bold', justify='right')
+        halo(d, x + 26, y - 34, 'Intake on the Owens River', 17, style='SemiBold', justify='right')
+        halo(d, x + 26, y - 14, '3,810 ft above the sea', 15.5, 'Number', style='Bold', justify='right')
         x, y = foot[-1]
-        halo(d, x + 14, y + 22, 'Sylmar, Los Angeles', 18, style='SemiBold')
-        halo(d, x + 14, y + 43, '1,460 ft', 16, 'Number', style='Bold')
+        halo(d, x + 18, y + 2, 'Sylmar, Los Angeles', 17, style='SemiBold')
+        halo(d, x + 18, y + 21, '1,460 ft', 15.5, 'Number', style='Bold')
         x, y = top[at(214)]
         halo(d, x - 16, y + 4, 'San Francisquito', 15, style='Medium', justify='right')
         halo(d, x - 16, y + 22, '2 power plants', 15, 'Number', style='Bold', justify='right')
-        i = at(118)
+        i = at(112)
         x, y = (foot[i] + top[i]) / 2
         d.label(x, y - 12, '0.25', 30, 'On wall', style='Bold', justify='center')
         d.label(x, y + 10, 'million acre-feet a year,', 14.5, 'On wall', style='Medium', justify='center')
         d.label(x, y + 28, 'with no pumps', 14.5, 'On wall', style='Medium', justify='center')
 
         d.layer('Title')
-        illustrated.lettering(d, 60, 116, 'THERE IT IS. TAKE IT.', 62, 'Title', 'left',
-                              'Phosphate', 'Inline')
-        for i, s in enumerate(('The Los Angeles Aqueduct takes the Owens River 233 miles to the city,',
-                               'downhill all the way. The lake at the end of the river went dry.')):
-            halo(d, 62, 156 + i * 24, s, 18, style='Medium')
+        for i, s in enumerate(('THERE', 'IT IS.', 'TAKE IT.')):
+            illustrated.lettering(d, 1180, 356 + i * 62, s, 66, 'Title', 'right', 'Phosphate',
+                                  'Inline')
+        for i, s in enumerate(('The Los Angeles Aqueduct', 'takes the Owens River', '233 miles to the city,',
+                               'downhill all the way.', 'The lake at the end of', 'the river went dry.')):
+            d.label(1180, 514 + i * 21, s, 16.5, 'Line', style='Medium', justify='right')
 
         d.layer('Panel')
-        g = shapely.box(40, 1130, 388, 1548)
+        g = shapely.box(36, 1200, 284, 1538)
         d.props(d.shape(path_d(g), 'Panel', 'Panel'), opacity=90)
-        locator(d, 60, 1150, 168)
-        y = 1350
-        d.label(60, y, 'HOW TO READ IT', 13, style='Bold', tracking=90)
-        for i, s in enumerate(('The wall is as high as the water is above its',
-                               'end in Los Angeles, drawn about 113 times',
-                               'too high. The pipe is as wide as the water, at',
-                               'the scale of “Uphill Toward Money.”')):
-            d.label(60, y + 20 + i * 16.5, s, 13)
+        locator(d, 52, 1214, 150)
+        d.label(52, 1330, 'HOW TO READ IT', 12, style='Bold', tracking=90)
+        for i, s in enumerate(('The wall is as high as the water is', 'above its end in Los Angeles, drawn',
+                               f'about {round(page.EXAGGERATION, -1):.0f} times too high. The pipe',
+                               'is as wide as the water, at the scale', 'of “Uphill Toward Money.”')):
+            d.label(52, 1347 + i * 14.5, s, 12)
         for i, s in enumerate(CREDIT):
-            d.label(60, 1448 + i * 12, s, 7.2, 'Soft ink')
+            d.label(52, 1432 + i * 10.2, s, 6.6, 'Soft ink')
         d.layer('Paper')
         paper_texture(paper, W, H, strength=4)
         d.texture(paper)

@@ -135,6 +135,13 @@ def main():
         print('GPU not used:', err)
     scene.render.resolution_x = round(spec['width'] * spec['ppi'] / 72)
     scene.render.resolution_y = round(spec['height'] * spec['ppi'] / 72)
+    # Only the block and its shadow. The rest of the picture stays clear.
+    px, py = xyz[..., 0], -xyz[..., 1] * tilt
+    scene.render.use_border = True
+    scene.render.border_min_x = max(px.min() - 20, 0) / spec['width']
+    scene.render.border_max_x = min(px.max() + 160, spec['width']) / spec['width']
+    scene.render.border_min_y = max(1 - (py.max() + 160) / spec['height'], 0)
+    scene.render.border_max_y = 1 - (py.min() - 80) / spec['height']
     scene.view_settings.view_transform = 'Standard'
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = 'PNG'

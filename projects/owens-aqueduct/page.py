@@ -1,4 +1,4 @@
-"""The page of map 9: an oblique view of California, seen toward 314 degrees (northwest).
+"""The page of map 9: an oblique view of California, seen toward 324 degrees (northwest).
 
 The ground is EPSG:26911, turned so that VIEW points up the page and pressed to TILT of its
 depth. Heights go straight up the page. Points are 1/72 inch, y down. The lake has the same
@@ -11,7 +11,7 @@ import numpy as np
 CRS = 26911
 WIDTH, HEIGHT = 17, 22                 # inches
 W, H = WIDTH * 72, HEIGHT * 72
-VIEW, TILT = 314, 0.42
+VIEW, TILT = 324, 0.52
 
 
 class Page:
@@ -36,8 +36,8 @@ class Page:
         return (np.linalg.inv(self.turn) @ flat).T + self.origin
 
 
-MAIN = Page((364200.0, 3797000.0), (150.0, 942.0), 243.0)     # the end of the aqueduct, Sylmar
-FOOT_UP = 0.142                        # points for one foot of height
+MAIN = Page((364200.0, 3797000.0), (356.0, 1012.0), 398.0)    # the end of the aqueduct, Sylmar
+FOOT_UP = 0.114                        # points for one foot of height
 EXAGGERATION = FOOT_UP * MAIN.meters / 0.3048
-LAKE = Page((414400.0, 4031500.0), (792.0, 1212.0), 52.0)     # the middle of the block
+LAKE = Page((414400.0, 4031500.0), (906.0, 1270.0), 58.0)     # the middle of the block
 BLOCK = (404000, 4017500, 424800, 4045500)                    # EPSG:26911

@@ -2,7 +2,7 @@
 
     uv run main.py
 
-Writes output/profile.csv, output/owens_aqueduct.gpkg and two elevation models of the lake
+Writes output/profile.csv, output/owens_aqueduct.gpkg and the elevation of the lake
 (output/lake_dem.tif, metres). See output/LAYERS.md for sources and limits.
 """
 import os

@@ -10,6 +10,7 @@ import math
 import os
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import dotenv
@@ -39,27 +40,29 @@ def ground_of_page():
                            for y in np.linspace(-9, h + 9, 80)])
 
 
+def get(path):
+    part = path.with_suffix('.part')
+    try:
+        urllib.request.urlretrieve(URL.format(path.stem), part)
+        part.rename(path)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        print('all sea, no tile:', path.stem)
+
+
 def tiles(folder, fetch):
     lon, lat = Transformer.from_crs(page.CRS, 4326, always_xy=True).transform(*ground_of_page().T)
-    found = []
-    for south, west in sorted({(math.floor(a), math.floor(b)) for a, b in zip(lat, lon)}):
-        name = f'Copernicus_DSM_COG_30_N{south:02d}_00_W{-west:03d}_00_DEM'
-        path = folder / f'{name}.tif'
-        if not path.exists():
-            if not fetch:
-                raise SystemExit(f'No {path}. Run with --fetch.')
-            folder.mkdir(parents=True, exist_ok=True)
-            part = path.with_suffix('.part')
-            try:
-                urllib.request.urlretrieve(URL.format(name), part)
-            except urllib.error.HTTPError as e:
-                if e.code != 404:
-                    raise
-                print('all sea, no tile:', name)
-                continue
-            part.rename(path)
-        found.append(path)
-    return found
+    paths = [folder / f'Copernicus_DSM_COG_30_N{south:02d}_00_W{-west:03d}_00_DEM.tif'
+             for south, west in sorted({(math.floor(a), math.floor(b)) for a, b in zip(lat, lon)})]
+    missing = [p for p in paths if not p.exists()]
+    if missing and fetch:
+        folder.mkdir(parents=True, exist_ok=True)
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(get, missing))
+    elif missing:
+        print(len(missing), 'tiles are missing: all sea, or run with --fetch')
+    return [p for p in paths if p.exists()]
 
 
 def elevation(paths):
