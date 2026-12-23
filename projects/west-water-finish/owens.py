@@ -329,16 +329,21 @@ def draw(stem, inset=None, model=None):
             d.label(1180, 514 + i * 21, s, 16.5, 'Line', style='Medium', justify='right')
 
         d.layer('Panel')
-        g = shapely.box(36, 1200, 284, 1538)
+        g = shapely.box(36, 1200, 284, 1548)
         d.props(d.shape(path_d(g), 'Panel', 'Panel'), opacity=90)
-        locator(d, 52, 1214, 150)
-        d.label(52, 1330, 'HOW TO READ IT', 12, style='Bold', tracking=90)
+        locator(d, 52, 1212, 150)
+        d.label(52, 1326, 'HOW TO READ IT', 12, style='Bold', tracking=90)
         for i, s in enumerate(('The wall is as high as the water is', 'above its end in Los Angeles, drawn',
                                f'about {round(page.EXAGGERATION, -1):.0f} times too high. The pipe',
-                               'is as wide as the water, at the scale', 'of “Uphill Toward Money.”')):
-            d.label(52, 1347 + i * 14.5, s, 12)
+                               'is as wide as the water it carries.')):
+            d.label(52, 1343 + i * 14.5, s, 12)
+        # The same key as on map 8, at the same size.
+        y = 1412
+        d.shape(path_d(shapely.box(52, y - MAF / 2, 96, y + MAF / 2), 0), 'Key band', 'Water')
+        for i, s in enumerate(('This wide: 1 million', 'acre-feet a year')):
+            d.label(106, y - 3 + i * 14.5, s, 12)
         for i, s in enumerate(CREDIT):
-            d.label(52, 1432 + i * 10.2, s, 6.6, 'Soft ink')
+            d.label(52, 1446 + i * 10.2, s, 6.6, 'Soft ink')
         d.layer('Paper')
         paper_texture(paper, W, H, strength=4)
         d.texture(paper)
