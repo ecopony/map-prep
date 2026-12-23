@@ -157,8 +157,65 @@ def ball(at, r, mat):
     return obj
 
 
-def water(m, spec):
-    mat = material('water', linear(spec['water']), .22, .5, coat=.6, glow=spec['glow'])
+STYLES = {   # straight: sections and elbows; rings: joints; the rest is the surface
+    'soft': dict(straight=False, rings=False, rough=.22, coat=.6, glow=.25, metal=0),
+    'rings': dict(straight=False, rings=True, rough=.42, coat=0, glow=.10, metal=0),
+    'sections': dict(straight=True, rings=True, rough=.42, coat=0, glow=.10, metal=0),
+    'metal': dict(straight=True, rings=True, rough=.34, coat=0, glow=.10, metal=.55),
+}
+
+
+def simple(p, slack):
+    """The corners of a path that stays within `slack` of p (Douglas and Peucker)."""
+    keep, todo = {0, len(p) - 1}, [(0, len(p) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        way = p[b] - p[a]
+        way = way / max(np.linalg.norm(way), 1e-9)
+        off = p[a + 1:b] - p[a]
+        gap = np.linalg.norm(off - np.outer(off @ way, way), axis=1)
+        k = int(gap.argmax())
+        if gap[k] > slack:
+            k += a + 1
+            keep.add(k)
+            todo += [(a, k), (k, b)]
+    return p[sorted(keep)]
+
+
+def cylinder(a, b, r, mat, name):
+    a, b = Vector(a), Vector(b)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=r, depth=(b - a).length,
+                                        location=(a + b) / 2)
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))   # round side, flat ends
+    obj.data.materials.append(mat)
+    return obj
+
+
+def joints(p, r, mat, every):
+    """Rings on a path: near each end and at even distances between."""
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    first, last = 1.15 * r, far[-1] - 1.15 * r
+    if last <= first:
+        return []
+    count = max(int(round((last - first) / every)), 1)
+    out = []
+    for d in np.linspace(first, last, count + 1):
+        a, b = (np.array([np.interp(d + e, far, p[:, j]) for j in range(3)])
+                for e in (-.13 * r, .13 * r))
+        out.append(cylinder(a, b, 1.09 * r, mat, 'joint'))
+    return out
+
+
+def water(m, spec, style):
+    look = STYLES[style]
+    mat = material('water', linear(spec['water']), look['rough'], .4, look['coat'], look['glow'])
+    mat.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = look['metal']
+    ring = material('joint', linear(spec['joint']), look['rough'], .4, 0, .04)
     foot, level, plant = calm(m['foot'])[0], m['level'], m['plant']
     tilt, up = float(m['tilt']), float(m['up'])
     out, before = [], None
@@ -176,19 +233,26 @@ def water(m, spec):
         step = max(r * .25, .4)
         at = np.linspace(0, gap[-1], max(int(gap[-1] / step), 2))
         p = np.column_stack([np.interp(at, gap, p[:, j]) for j in range(3)])
-        size = max(int(r * 1.8 / step), 1)          # bends smaller than the pipe go away
-        for j in (0, 1):
-            pad = np.r_[2 * p[0, j] - p[size:0:-1, j], p[:, j], 2 * p[-1, j] - p[-2:-size - 2:-1, j]] \
-                if len(p) > size + 1 else None
-            if pad is not None:
-                p[:, j] = np.convolve(pad, np.ones(2 * size + 1) / (2 * size + 1), 'valid')
+        size = max(int(r * 1.8 / step), 1)         # bends smaller than the pipe go away
+        if len(p) > size + 1:
+            for j in (0, 1):
+                v = np.r_[2 * p[0, j] - p[size:0:-1, j], p[:, j],
+                          2 * p[-1, j] - p[-2:-size - 2:-1, j]]
+                p[:, j] = np.convolve(v, np.ones(2 * size + 1) / (2 * size + 1), 'valid')
         start = p[0].copy()
         start[2] = 0 if before is None else before[2]
-        if before is not None:
-            start[:2] = p[0, :2]
+        if look['straight']:
+            p = simple(p, max(.16 * r, .25))
+            for a, b in zip(p[:-1], p[1:]):
+                out.append(cylinder(a, b, r, mat, f'run {number}'))
+            out += [ball(q, r * .999, mat) for q in p[1:-1]]
+        else:
+            out.append(pipe(p, r, mat, f'run {number}'))
         riser = np.array([start, p[0]])
-        out += [pipe(p, r, mat, f'run {number}'), pipe(riser, r, mat, f'lift {number}'),
-                ball(p[0], r, mat), ball(start, r * .98, mat), ball(p[-1], r, mat)]
+        out += [pipe(riser, r, mat, f'lift {number}'), ball(p[0], r, mat),
+                ball(start, r * .98, mat), ball(p[-1], r, mat)]
+        if look['rings'] and r > 2:                # on a thinner pipe a ring is only a dot
+            out += joints(p, r, ring, 5.5 * r) + joints(riser, r, ring, 5.5 * r)
         before = p[-1]
     return out
 
@@ -218,7 +282,7 @@ def main():
         clear_ground(spec)
     else:
         land(m, spec)
-    blue = [wall(m, spec), *water(m, spec)]
+    slab = wall(m, spec)
 
     tilt, up = float(m['tilt']), float(m['up'])
     cam = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
@@ -237,8 +301,7 @@ def main():
     # The sun is behind the wall, so the land reads right; this light is for the blue parts only.
     fill = sun('front', light['front_azimuth'], 30, light['front'], 20)
     group = bpy.data.collections.new('blue')
-    for obj in blue:
-        group.objects.link(obj)
+    group.objects.link(slab)
     fill.light_linking.receiver_collection = group
     world = bpy.data.worlds.new('world')
     world.use_nodes = True
@@ -266,10 +329,22 @@ def main():
     scene.render.image_settings.file_format = 'PNG'
     scene.render.film_transparent = spec['mix']
     scene.render.image_settings.color_mode = 'RGBA' if spec['mix'] else 'RGB'
-    scene.render.filepath = spec['out']
-    if spec.get('blend'):
-        bpy.ops.wm.save_as_mainfile(filepath=spec['blend'])
-    bpy.ops.render.render(write_still=True)
+    if spec['crop']:                               # page points: left, top, right, bottom
+        x0, y0, x1, y1 = spec['crop']
+        scene.render.use_border = scene.render.use_crop_to_border = True
+        scene.render.border_min_x, scene.render.border_max_x = x0 / spec['width'], x1 / spec['width']
+        scene.render.border_min_y = 1 - y1 / spec['height']
+        scene.render.border_max_y = 1 - y0 / spec['height']
+    for style, out in spec['styles'].items():
+        parts = water(m, spec, style)
+        for obj in parts:
+            group.objects.link(obj)
+        scene.render.filepath = out
+        if spec['blend']:
+            bpy.ops.wm.save_as_mainfile(filepath=spec['blend'])
+        bpy.ops.render.render(write_still=True)
+        for obj in parts:
+            bpy.data.objects.remove(obj)
 
 
 main()

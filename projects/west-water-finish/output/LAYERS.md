@@ -84,6 +84,7 @@
 - **Processing**: `uv run uphill_3d.py --mix`. Blender draws the wall, the pipe and their shadow on a clear ground (shadow catcher). `screen_shadow` changes the shadow from linear light to screen colors; without it the shadow is almost black. The canal is evened out by distance, not by row, because rows are far apart in the tunnels and the pipe turned back on itself there.
 - **Rationale**: Made 2026-12-23. The user liked the 3D water, but the land of the full 3D version is flat and gray. The sun is higher than in the full 3D version, so the shadow is shorter and the land stays visible.
 - **Facts**: rendered at 300 ppi, 96 samples. `--print FOLDER` writes `uphill-mix-print.png` and `.pdf`. The render and the `.blend` file are not in git.
+- **Look of the pipe**: `--style` takes a name from `STYLES` in `uphill_scene.py`. `--test` renders one part of the page in several styles at low quality, about 6 seconds each, to `uphill-test.png` (not in git). The user said that `soft` looks like toothpaste; no new style is chosen yet.
 
 ## uphill-3d-illustrated.png
 - **Role**: A trial of map 8 with the land, the wall and the water as a 3D model in Blender. Labels, panel and numbers are those of `uphill.py`.

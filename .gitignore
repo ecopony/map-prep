@@ -26,4 +26,5 @@ cache
 projects/central-arizona-project/output/relief.png
 projects/central-arizona-project/output/model.npz
 projects/west-water-finish/output/uphill-*-render.png
+projects/west-water-finish/output/uphill-test.png
 projects/west-water-finish/output/*.blend*

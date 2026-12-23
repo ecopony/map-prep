@@ -1,6 +1,7 @@
 """Map 8 with the land, the wall and the water as a 3D model, rendered in Blender.
 
-    uv run uphill_3d.py [--mix] [--ppi 100] [--samples 64] [--draft] [--print FOLDER]
+    uv run uphill_3d.py --test soft rings sections metal
+    uv run uphill_3d.py [--mix] [--style sections] [--ppi 100] [--samples 64] [--draft] [--print FOLDER]
 
 Run model.py of projects/central-arizona-project first. The labels, the panel and the numbers
 are those of uphill.py. --mix takes only the wall, the water and their shadow from Blender, and
@@ -15,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import uphill
 from mapprep.vectorcraft import DEFAULT_CLI, Drawing
@@ -48,7 +49,8 @@ def screen_shadow(path):
     Image.fromarray(image).save(path)
 
 
-def render(name, ppi, samples, mix):
+def render(name, ppi, samples, mix, styles, crop=None):
+    """styles: {name in uphill_scene.STYLES: image to write}. crop: only this part of the page."""
     model = uphill.CAP / 'output/model.npz'
     if not model.exists() or str(np.load(model)['stamp']) != uphill.page.STAMP:
         raise SystemExit('model.npz is missing or for another page. Run model.py.')
@@ -59,10 +61,11 @@ def render(name, ppi, samples, mix):
             texture(flat, max(ppi, 150))
         spec = {'mix': mix, 'model': str(model), 'texture': str(flat), 'width': uphill.W, 'height': uphill.H,
                 'wall': uphill.COLORS['Wall'], 'water': uphill.COLORS['Water'], 'thick': 2.4,
-                'glow': .25, 'pipes': [[int(p.number), p.water_af / 1e6 * uphill.MAF]
+                'joint': '#7FBBD2', 'crop': crop, 'pipes': [[int(p.number), p.water_af / 1e6 * uphill.MAF]
                                        for p in plants.itertuples()],
                 'light': MIX_LIGHT if mix else LIGHT, 'samples': samples, 'ppi': ppi,
-                'out': str(OUT / f'{name}-render.png'), 'blend': str(OUT / f'{name}.blend')}
+                'styles': {k: str(v) for k, v in styles.items()},
+                'blend': None if crop else str(OUT / f'{name}.blend')}
         (Path(folder) / 'spec.json').write_text(json.dumps(spec))
         run = subprocess.run([BLENDER, '-b', '--factory-startup', '--python-exit-code', '1',
                               '--python', str(uphill.HERE / 'uphill_scene.py'), '--',
@@ -72,7 +75,28 @@ def render(name, ppi, samples, mix):
         print('\n'.join(x for x in run.stdout.splitlines() if 'GPU' in x or 'Time' in x)[-300:])
 
     if mix:
-        screen_shadow(spec['out'])
+        for path in styles.values():
+            screen_shadow(path)
+
+
+def test(path, styles, ppi, samples, crop=(190, 640, 730, 1130)):
+    """One part of the page in each style, side by side on the relief, with no labels."""
+    with tempfile.TemporaryDirectory() as folder:
+        files = {s: Path(folder) / f'{s}.png' for s in styles}
+        render('test', ppi, samples, True, files, crop)
+        uphill.ground_picture(Path(folder) / 'land.jpg')
+        land = Image.open(Path(folder) / 'land.jpg')
+        k = land.width / uphill.W
+        parts = [Image.open(f).convert('RGBA') for f in files.values()]
+        w, h = parts[0].size
+        land = land.crop([round(v * k) for v in crop]).resize((w, h)).convert('RGBA')
+        sheet = Image.new('RGB', (2 * w + 8, (len(parts) + 1) // 2 * (h + 8) - 8), 'white')
+        for i, part in enumerate(parts):
+            sheet.paste(Image.alpha_composite(land, part).convert('RGB'),
+                        (i % 2 * (w + 8), i // 2 * (h + 8)))
+            ImageDraw.Draw(sheet).text((i % 2 * (w + 8) + 24, i // 2 * (h + 8) + 18),
+                                       f'{i + 1}  {styles[i]}', 'white', font_size=34)
+        sheet.save(path)
 
 
 if __name__ == '__main__':
@@ -82,12 +106,18 @@ if __name__ == '__main__':
     ap.add_argument('--draft', action='store_true')
     ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
     ap.add_argument('--mix', action='store_true', help='only the blue parts from Blender')
+    ap.add_argument('--style', default='soft', help='the look of the pipe; see STYLES')
+    ap.add_argument('--test', nargs='+', metavar='STYLE',
+                    help='fast: one part of the page in these styles, to output/uphill-test.png')
     args = ap.parse_args()
+    if args.test:
+        test(OUT / 'uphill-test.png', args.test, 130, 16)
+        raise SystemExit
     name = 'uphill-mix' if args.mix else 'uphill-3d'
-    render(name, args.ppi, args.samples, args.mix)
+    picture = OUT / f'{name}-render.png'
+    render(name, args.ppi, args.samples, args.mix, {args.style: picture})
     if not args.draft:
         stem = OUT / f'{name}-illustrated'
-        picture = OUT / f'{name}-render.png'
         if args.mix:
             uphill.draw(stem, model=picture, flag=True)
         else:
