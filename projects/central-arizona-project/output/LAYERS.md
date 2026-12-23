@@ -1,0 +1,46 @@
+# central-arizona-project — layer documentation
+
+**Map**: Water in the American West, Act II, map 8: the Central Arizona Project. The sheet draws the profile as a wall that stands on an oblique map, seen toward 68° (brief: `brain/projects/mapmaking/projects/west-water-central-arizona-project/brief.md`).
+**Script**: `main.py`, with the delivery tables in `deliveries.py` (branch `worktree-central-arizona-project`, 2026-12-23)
+**Overview**: The main stem of the aqueduct as one line in flow order, its pumping plants, the water level at each mile, and the water that is left after each plant. `profile.csv` has all that the wall needs: x, y, mile and level. The three CSV files are tracked, because they are the data of the map. Plants are numbered 1–13 on the main stem. Snyder Hill is not on it.
+
+## central_arizona_project.gpkg
+### route
+- **Role**: The aqueduct on the map: the foot of the wall.
+- **Source**: Reclamation asset registry, `ReclamationConveyanceLines` (`$USBR_DIR`, downloaded by `projects/reclamation`), project code 0344. U.S. Government work.
+- **Processing**: `main.py` `join`. Takes the names in `MAIN` and joins them from Lake Havasu, always to the nearest free end; it stops at a gap of 1 km or if the length is not near 336 miles.
+- **Rationale**: Made 2026-12-23. `canals_main` in `reclamation.gpkg` has only names of 25 miles or longer, so it misses tunnels, siphons and pump pipes and the canal has holes. Decommissioned siphons are out. The pump pipes of plants 2–4 are out, because the canal line goes through those plants.
+- **Facts** *(measured 2026-12-23)*: EPSG:26912, 77 LineString features, 336.4 miles, fields `name`, `kind` (Canal, Pipe, Tunnel), `mile_start`, `mile_end`.
+
+### branches
+- **Role**: Short branches: the Waddell Canal to Lake Pleasant, and the Tucson Pipeline and Tucson Tunnel to the city.
+- **Source**, **Processing**: As `route`, with the names in `BRANCH`; not joined.
+- **Rationale**: Made 2026-12-23, so that the sheet can show the 2 places where the main stem divides.
+
+### plants
+- **Role**: The 14 pumping plants, with the columns of `plants.csv`.
+- **Source**: CAP open data, `Pumping_Plants` (`$CAP_DIR/cap-open-data/`; `--fetch`). CAP says that the data can change and that parts can be wrong. The Waddell pump/generating plant is in the source and is not used.
+- **Facts** *(measured 2026-12-23)*: EPSG:26912, 14 Point features, each less than 600 m from the route.
+
+## plants.csv
+- **Role**: One row for each plant: mile, lift, level before and after, and the water that it lifts.
+- **Source**: Lift of each plant: bar chart in a CAP presentation (2015), read by eye. Sums by aqueduct: CAWCD Annual Comprehensive Financial Report 2025, table P (1,251 + 86 + 1,569 = 2,906 feet).
+- **Processing**: The readings are scaled so that each aqueduct has its printed sum; the largest change is 2.6 feet. `levels` then finds how much height the canal loses between plants, with a fit to the ground beside open canal.
+- **Rationale**: Made 2026-12-23.
+  - *13 lifts, not 14*: "In Tucson, the CAP splits into two systems": Snyder Hill sends treated water through the mountains to the city's reservoir, and Black Mountain sends the rest south (Reclamation, Green Valley Area Water Supply Study, draft, appendix I, p. I-2). So 2,906 is the sum of all plants, and the most that any water gets on the main stem is 2,628.
+  - *Level from lifts and not from the elevation raster*: the ground is not the water level at a tunnel, a siphon or a cut.
+- **Checks**: `ground_ft` is the median ground beside the open canal of the reach, and `fit_error_ft` is the calculated level less that ground. The largest error is 10.8 feet.
+- **Limits**: A lift is good to about 5 feet; other CAP texts give 810 for Mark Wilmer, 77 for Twin Peaks, 75 for Sandario and Salt-Gila. Print rounded numbers. A loss of 0.0 is a result of the fit, not a flat canal. Lake Havasu is set to 448 feet, from general knowledge and not from a source. The ground comes from a raster of 300 m.
+
+## profile.csv
+- **Role**: The wall: one row for each vertex of the route.
+- **Processing**: The level goes down in a straight line in each reach. Rows between two plants have the number of the plant behind them; the step up is at the change of number.
+- **Facts** *(measured 2026-12-23)*: fields `mile`, `x`, `y` (EPSG:26912), `level_ft`, `plant_number`. From 1,275 feet after the first plant to 2,784 at the end.
+
+## deliveries.csv
+- **Role**: Where the water leaves, for the width of the line.
+- **Source**: CAP, "Deliveries by Rate 2025" and "Deliveries by Recharge Facilities 2025" (both run 2026-01-29).
+- **Processing**: `deliveries.py`. Water stored at a recharge site is counted at the site, and only the rest at its user. The script stops if a table does not have its printed total.
+- **Rationale**: Made 2026-12-23. 2025 is the last full year. It was a shortage year: 871,797 acre-feet, against 1.42 million a year at the river in 2006–2025 (map 6). The recharge sites matter: Phoenix stored 27,216 acre-feet near Tucson.
+- **Limits**: CAP does not publish deliveries by turnout, so the reach of each place is our reading (`PLACE`). The least certain are Mesa and Gilbert (before or after Salt-Gila), and the order of the recharge sites between Red Rock and San Xavier. Losses to air and ground, and water into or out of Lake Pleasant, are not counted.
+- **Facts** *(measured 2026-12-23)*: 871,797 acre-feet. After Hassayampa 863,463 are left, after Phoenix (at Salt-Gila) 520,368 (60%), at Brady 285,785, at the last plant 39,349 (4.5%).

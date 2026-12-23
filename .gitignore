@@ -18,3 +18,6 @@ cache
 
 # The Colorado ledger is small and is the data of map 6, so git tracks it
 !projects/colorado-ledger/output/*.csv
+
+# The same for the plants, profile and deliveries of map 8
+!projects/central-arizona-project/output/*.csv

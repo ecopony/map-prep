@@ -1,0 +1,15 @@
+number,plant,aqueduct,mile,lift_ft,level_before_ft,level_after_ft,loss_ft,ground_ft,fit_error_ft,water_af
+1,Mark Wilmer,Hayden-Rhodes,0.1,826.6,448.0,1274.6,87.5,1215.0,10.8,871797
+2,Bouse Hills,Hayden-Rhodes,25.5,118.4,1187.2,1305.6,0.0,1308.0,-2.4,871797
+3,Little Harquahala,Hayden-Rhodes,59.2,113.4,1305.6,1418.9,53.0,1388.5,-0.3,871797
+4,Hassayampa,Hayden-Rhodes,121.3,192.6,1365.9,1558.5,59.7,1523.9,0.3,863463
+5,Salt-Gila,Fannin-McFarland,191.2,86.0,1498.8,1584.8,47.3,1557.9,-0.2,520368
+6,Brady,Tucson,254.4,124.3,1537.6,1661.9,0.0,1656.8,5.0,285785
+7,Picacho,Tucson,259.9,196.9,1661.9,1858.7,5.7,1858.3,-1.4,196007
+8,Red Rock,Tucson,277.2,194.9,1853.1,2047.9,8.7,2042.6,0.8,189704
+9,Twin Peaks,Tucson,298.1,66.6,2039.2,2105.9,2.5,2107.7,-2.8,162660
+10,Sandario,Tucson,305.8,83.5,2103.4,2186.9,5.5,2182.8,1.1,148778
+11,Brawley,Tucson,309.8,200.8,2181.4,2382.2,7.4,2379.0,-0.0,96223
+12,San Xavier,Tucson,318.9,143.2,2374.8,2518.0,2.1,,,39349
+13,Black Mountain,Tucson,321.5,280.4,2515.9,2796.3,12.3,,,39349
+,Snyder Hill,Tucson,321.3,278.4,,,,,,

@@ -16,6 +16,7 @@ members = [
     "arcade-fruit",
     "carson-rem",
     "carson-rem-3d",
+    "central-arizona-project",
     "colorado-ledger",
     "conferences",
     "cropland",
@@ -137,6 +138,29 @@ requires-dist = [
     { name = "rasterio" },
     { name = "scipy" },
     { name = "shapely", specifier = ">=2.1" },
+]
+
+[[package]]
+name = "central-arizona-project"
+version = "0.1.0"
+source = { virtual = "projects/central-arizona-project" }
+dependencies = [
+    { name = "geopandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "numpy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "pandas", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "python-dotenv", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "rasterio", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "scipy", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "geopandas" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "python-dotenv" },
+    { name = "rasterio" },
+    { name = "scipy" },
 ]
 
 [[package]]
