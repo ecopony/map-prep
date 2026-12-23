@@ -26,7 +26,7 @@ from pyproj import Transformer
 from shapely.affinity import translate
 
 import illustrated
-from mapprep.vectorcraft import Drawing, line_d, paper_texture, path_d
+from mapprep.vectorcraft import DEFAULT_CLI, Drawing, line_d, paper_texture, path_d
 from uphill import MAF, halo
 from uphill_3d import BLENDER, MIX_LIGHT, screen_shadow
 
@@ -447,6 +447,7 @@ if __name__ == '__main__':
     ap.add_argument('--wall', choices=('flat', 'model'), default='model')
     ap.add_argument('--style', default='satin', help='the pipe; see STYLES in uphill_scene.py')
     ap.add_argument('--reuse', action='store_true', help='draw with the last renders, no Blender')
+    ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
     args = ap.parse_args()
     picture = None
     if args.lake != 'flat':
@@ -459,3 +460,10 @@ if __name__ == '__main__':
         if not args.reuse:
             wall_render(model, args.ppi, args.samples, args.style)
     draw(HERE / f'output/owens-{args.lake}-illustrated', picture, model)
+    if args.folder:
+        args.folder.expanduser().mkdir(parents=True, exist_ok=True)
+        cli = os.environ.get('VECTORCRAFT_CLI') or DEFAULT_CLI
+        for kind in ('png', 'pdf'):
+            subprocess.run([cli, 'run', '--in', str(HERE / f'output/owens-{args.lake}-illustrated.vectorcraft'),
+                            '--export', str(args.folder.expanduser() / f'owens-print.{kind}'),
+                            '--ppi', '300'], check=True)
