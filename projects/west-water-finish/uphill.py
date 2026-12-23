@@ -1,11 +1,11 @@
 """Uphill Toward Money: the Central Arizona Project as a wall as high as its water.
 
-    uv run uphill.py [--folded] [--print FOLDER]
+    uv run uphill.py [--flat] [--print FOLDER]
 
 The page, the relief, the water level and the deliveries come from
 projects/central-arizona-project; run its main.py and relief.py first. Rivers, lakes and
 borders come from the base map of map 6 (COLORADO_CONTEXT, basemap.gpkg). 17 x 22 in.
-The wall is one flat blue; --folded gives it light and folds, in files of its own.
+The wall has light and folds; --flat makes it one flat blue, in files of its own.
 --print also writes a PNG at 300 dpi and a PDF to FOLDER; they are too large for git.
 """
 import argparse
@@ -431,11 +431,11 @@ def draw(stem, folded):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
-    ap.add_argument('--folded', action='store_true', help='the wall with light and folds')
+    ap.add_argument('--flat', action='store_true', help='the wall in one flat blue')
     args = ap.parse_args()
-    name = 'uphill-folded' if args.folded else 'uphill'
+    name = 'uphill-flat' if args.flat else 'uphill'
     stem = HERE / f'output/{name}-illustrated'
-    draw(stem, args.folded)
+    draw(stem, folded=not args.flat)
     if args.folder:
         cli = os.environ.get('VECTORCRAFT_CLI') or DEFAULT_CLI
         for kind in ('png', 'pdf'):
