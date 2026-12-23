@@ -48,6 +48,10 @@ COLORS = {'Ground': '#C6C6B8', 'Ink': '#23262A', 'Soft ink': '#4C5350', 'Faint':
 # How the block looks where it is cut. Heights and widths are points of the scene.
 CUTS = {'skin': {'color': '#A3A596', 'skin': 11, 'base': -40},
         'stone': {'color': '#A9AB9C', 'base': -44},
+        'striped': {'color': '#A3A596', 'base': -48,
+                    'lines': {'every': 12, 'width': 1.3, 'color': '#D6D7CA'}},
+        'banded': {'color': '#A3A596', 'base': -48,
+                   'lines': {'every': 16, 'width': 8, 'color': '#B7B9AB'}},
         'lines': {'color': '#59635F', 'base': -52,
                   'lines': {'every': 13, 'width': 1.1, 'color': '#C9CCC0'}},
         'fade': {'color': '#8D9286', 'base': -90, 'fade': True}}
@@ -394,7 +398,7 @@ def lake_words(d):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--lake', choices=('flat', 'block', 'water'), default='block')
-    ap.add_argument('--cut', choices=CUTS, default='skin')
+    ap.add_argument('--cut', choices=CUTS, default='striped')
     ap.add_argument('--ppi', type=int, default=150)
     ap.add_argument('--samples', type=int, default=64)
     args = ap.parse_args()
