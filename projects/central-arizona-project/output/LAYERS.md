@@ -52,3 +52,8 @@
 - **Rationale**: Made 2026-12-23. The user did not like the hillshade of the first drafts (one light, 300 m data). At 300 ppi one pixel is 96 m across, so GLO-30 would add nothing. The first version (90 m, 700 m, 3.5 km) was too rough for the user, so the blurs are wider. They follow the relief of map 6, but in Python, because the view is oblique.
 - **Check**: the file holds the page that it was made for. `uphill.py` stops if `page.py` has changed.
 - **Facts** *(measured 2026-12-23)*: 5100 x 6600 px, 8-bit gray.
+
+## model.npz
+- **Role**: The land as a grid, and the canal with its water level, in page points for the Blender scene of map 8. Not in git; `model.py` makes it in about 15 seconds.
+- **Source**: Copernicus GLO-90 (as `relief.png`) and `profile.csv`.
+- **Processing**: `model.py`. Blur of 750 m, minus a blur of 60 km, times 7. The canal is height 0.

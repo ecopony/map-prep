@@ -24,3 +24,6 @@ cache
 
 # The relief of map 8 is large; relief.py makes it
 projects/central-arizona-project/output/relief.png
+projects/central-arizona-project/output/model.npz
+projects/west-water-finish/output/uphill-3d-render.png
+projects/west-water-finish/output/*.blend*

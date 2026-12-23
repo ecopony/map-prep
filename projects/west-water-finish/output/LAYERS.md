@@ -73,6 +73,19 @@
 - **Rationale**: Made 2026-12-23. The user kept both versions, then chose the wall with soft folds for the final sheet.
 - **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-flat-print.png` and `.pdf`.
 
+## uphill-flag-illustrated.png
+- **Role**: `uphill-illustrated.png` with an homage to the flag of Arizona: 13 faint gray rays above Phoenix, a star for Phoenix, and the blue wall as the lower half of the flag.
+- **Processing**: `uv run uphill.py --flag`. The rays are black at 13% (7, red on the flag) and white at 6.5% (6, gold on the flag), below the rivers and the wall.
+- **Rationale**: Made 2026-12-23, an idea of the user. The main route also has 13 pumping plants; the sheet does not say so. The rays carry no data. Not chosen yet.
+- **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-flag-print.png` and `.pdf`.
+
+## uphill-3d-illustrated.png
+- **Role**: A trial of map 8 with the land, the wall and the water as a 3D model in Blender. Labels, panel and numbers are those of `uphill.py`.
+- **Source**: `model.npz` of `projects/central-arizona-project`, and the same layers as `uphill-illustrated.png`.
+- **Processing**: `uv run uphill_3d.py`; `uphill_scene.py` is the scene. Cycles, orthographic camera at asin(0.6) above the horizon, which is the projection of `page.py`, so all labels stay in place. The water is a round pipe, which has its true width from every side. Rivers, lakes and borders are a texture on the land. The sun is at the upper left; a second light shines only on the blue parts.
+- **Limits**: small bends of the canal are evened out in the wall and the pipe. The land is 7 times too high, without shapes wider than about 60 km, and is lowered or raised to height 0 at the canal.
+- **Facts**: made 2026-12-23 at 150 ppi and 48 samples. The render and the `.blend` file are not in git.
+
 ## Credits of the sheets with hillshade
 - **Sheets**: `rivers-illustrated.png`, `reservoirs-illustrated.png`. Their relief is `relief_national_3km.tif`, which comes from Copernicus GLO-90.
 - **On the sheet** *(added 2026-12-22)*: the Copernicus license asks for its notice word for word on adapted data (`RELIEF_CREDIT` in `sheets.py`; do not shorten it). HydroRIVERS asks for Lehner & Grill (2013) and hydrosheds.org. The credits are 10.5 pt, before 11.5, and the key of the reservoirs sheet is 8 pt higher.

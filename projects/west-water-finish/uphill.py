@@ -220,13 +220,37 @@ def draw_places(d):
         d.label(x, y, name, 16, 'State name', **style)
 
 
-def draw_cities(d):
+def draw_rays(d):
+    """The flag of Arizona in gray: 13 rays above Phoenix. The blue wall is its lower half."""
+    x, y = place(CITIES['Phoenix'])
+    far = 2 * H
+    turn = np.radians(np.linspace(180, 360, 14))
+    for i, (a, b) in enumerate(zip(turn[:-1], turn[1:])):
+        ray = shapely.Polygon([(x, y), (x + far * np.cos(a), y + far * np.sin(a)),
+                               (x + far * np.cos(b), y + far * np.sin(b))])
+        ray = ray.intersection(shapely.box(0, 0, W, H))
+        color, opacity = ('Shadow', 13) if i % 2 == 0 else ('Ink', 6.5)   # 7 red, 6 gold on the flag
+        d.props(d.shape(path_d(ray, 0), f'Ray {i + 1}', color), opacity=opacity)
+
+
+def star(x, y, r):
+    turn = np.radians(np.arange(10) * 36 - 90)
+    size = np.where(np.arange(10) % 2 == 0, r, r * .382)
+    return shapely.Polygon(np.column_stack((x + size * np.cos(turn), y + size * np.sin(turn))))
+
+
+def draw_cities(d, flag=False):
     """Above the wall: Tucson is behind it."""
     for name, lonlat in CITIES.items():
         x, y = place(lonlat)
-        d.dot(x, y, 4, name, 'Ink', 'Ground', 1)
+        if flag and name == 'Phoenix':
+            d.shape(path_d(star(x, y, 13), 0), 'Star', 'Water')
+        else:
+            d.dot(x, y, 4, name, 'Ink', 'Ground', 1)
         dx, dy, justify = {'Phoenix': (10, 14, 'left'), 'Tucson': (-10, 5, 'right'),
                            'Yuma': (-10, 6, 'right')}[name]
+        if flag and name == 'Phoenix':
+            dx, dy = 16, 17
         style = dict(font='Baskerville', style='Italic', justify=justify)
         if name == 'Tucson':
             d.label(x + dx, y + dy, name, 19, **style)
@@ -346,54 +370,68 @@ def draw_water(d, steps):
         d.label(x, y + 18, words, 13.5, 'Ink', style='Medium')
 
 
-def draw(stem, folded):
+def draw_land(d):
+    """Borders, rivers and lakes."""
+    frame = shapely.box(0, 0, W, H)
+    draw_borders(d, frame)
+    g = to_page(gpd.read_file(gpd_file(), layer='rivers').to_crs(page.CRS).geometry.values)
+    g = shapely.union_all(shapely.intersection(g, frame)).simplify(.15)
+    d.props(d.stroke(line_d(g), 'Rivers', 'River', 1.3), opacity=90)
+    lakes = shapely.union_all(to_page(gpd.read_file(gpd_file(), layer='lakes')
+                                      .to_crs(page.CRS).geometry.values)).intersection(frame)
+    d.shape(path_d(lakes, 1), 'Lakes', 'River')
+
+
+def draw(stem, folded=True, scene=None, flag=False):
+    """scene: a render of uphill_3d.py that takes the place of the relief, the wall and the band."""
     wall, band, steps, plants = build_wall()
     frame = shapely.box(0, 0, W, H)
     d = Drawing('Uphill Toward Money', W, H, COLORS)
     with tempfile.TemporaryDirectory() as folder:
         picture, paper = Path(folder) / 'ground.jpg', Path(folder) / 'paper.jpg'
-        ground_picture(picture)
         d.layer('Relief')
         d.background('Ground')
-        d.image(picture, 'Relief')
-
-        d.layer('Water and borders')
-        draw_borders(d, frame)
-        g = to_page(gpd.read_file(gpd_file(), layer='rivers').to_crs(page.CRS).geometry.values)
-        g = shapely.union_all(shapely.intersection(g, frame)).simplify(.15)
-        d.props(d.stroke(line_d(g), 'Rivers', 'River', 1.3), opacity=90)
-        lakes = shapely.union_all(to_page(gpd.read_file(gpd_file(), layer='lakes')
-                                          .to_crs(page.CRS).geometry.values)).intersection(frame)
-        d.shape(path_d(lakes, 1), 'Lakes', 'River')
+        if scene:
+            d.image(scene, 'Render')
+        else:
+            ground_picture(picture)
+            d.image(picture, 'Relief')
+            if flag:
+                d.layer('Rays')
+                draw_rays(d)
+            d.layer('Water and borders')
+            draw_land(d)
 
         d.layer('Places')
         draw_places(d)
         draw_north(d, 584, 1536)
 
         d.layer('Wall')
-        foot = shapely.union_all([wall]).intersection(frame)
-        shadows = (((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)) if folded
-                   else ((9, 7, 14), (5, 4, 20), (2.5, 2, 26)))
-        for dx, dy, opacity in shadows:
-            d.shadow(translate(foot, dx, dy), 'Wall shadow', opacity)
-        if folded:
-            d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
-            shaded = Path(folder) / 'wall.png'
-            wall_picture(shaded)
-            d.image(shaded, 'Light on the wall')
-        else:
-            d.props(d.shape(path_d(wall, 0), 'Wall', 'Wall'), opacity=86)
-        for feet, line in heights(wall).items():
-            d.props(d.stroke(line_d(line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
         _, _, base = read_wall()
-        d.stroke(line_d(shapely.LineString(base).simplify(.1)), 'Aqueduct on the ground', 'Ink', 1.1)
-        d.shadow(translate(band, 1.5, 4), 'Band shadow', 34)
-        d.shape(path_d(band, 0), 'Water in the canal', 'Water')
+        if not scene:
+            foot = shapely.union_all([wall]).intersection(frame)
+            shadows = (((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)) if folded
+                       else ((9, 7, 14), (5, 4, 20), (2.5, 2, 26)))
+            for dx, dy, opacity in shadows:
+                d.shadow(translate(foot, dx, dy), 'Wall shadow', opacity)
+            if folded:
+                d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
+                shaded = Path(folder) / 'wall.png'
+                wall_picture(shaded)
+                d.image(shaded, 'Light on the wall')
+            else:
+                d.props(d.shape(path_d(wall, 0), 'Wall', 'Wall'), opacity=86)
+        for feet, line in heights(wall).items():
+            d.props(d.stroke(line_d(line.difference(band) if scene else line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
+        if not scene:
+            d.stroke(line_d(shapely.LineString(base).simplify(.1)), 'Aqueduct on the ground', 'Ink', 1.1)
+            d.shadow(translate(band, 1.5, 4), 'Band shadow', 34)
+            d.shape(path_d(band, 0), 'Water in the canal', 'Water')
 
         d.layer('Labels')
         draw_plants(d, steps, plants)
         draw_water(d, steps)
-        draw_cities(d)
+        draw_cities(d, flag)
         end_x, end_y = base[-1]
         last = pd.read_csv(CAP / 'output/profile.csv').level_ft.iloc[-1]
         halo(d, end_x + 8, end_y - (last - LAKE) * FOOT + 2, f'{5 * round(last / 5):,.0f} ft', 19,
@@ -432,10 +470,11 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--print', dest='folder', type=Path, help='write the print files here')
     ap.add_argument('--flat', action='store_true', help='the wall in one flat blue')
+    ap.add_argument('--flag', action='store_true', help='13 gray rays and a star, after the flag')
     args = ap.parse_args()
-    name = 'uphill-flat' if args.flat else 'uphill'
+    name = 'uphill' + '-flat' * args.flat + '-flag' * args.flag
     stem = HERE / f'output/{name}-illustrated'
-    draw(stem, folded=not args.flat)
+    draw(stem, folded=not args.flat, flag=args.flag)
     if args.folder:
         cli = os.environ.get('VECTORCRAFT_CLI') or DEFAULT_CLI
         for kind in ('png', 'pdf'):
