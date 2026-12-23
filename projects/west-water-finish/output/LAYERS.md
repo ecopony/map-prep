@@ -79,6 +79,12 @@
 - **Rationale**: Made 2026-12-23, an idea of the user. The main route also has 13 pumping plants; the sheet does not say so. The rays carry no data. Not chosen yet.
 - **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-flag-print.png` and `.pdf`.
 
+## uphill-mix-illustrated.png
+- **Role**: Map 8 with the wall and the water from Blender on the relief, the rays and the star of `uphill-flag-illustrated.png`.
+- **Processing**: `uv run uphill_3d.py --mix`. Blender draws the wall, the pipe and their shadow on a clear ground (shadow catcher). `screen_shadow` changes the shadow from linear light to screen colors; without it the shadow is almost black. The canal is evened out by distance, not by row, because rows are far apart in the tunnels and the pipe turned back on itself there.
+- **Rationale**: Made 2026-12-23. The user liked the 3D water, but the land of the full 3D version is flat and gray. The sun is higher than in the full 3D version, so the shadow is shorter and the land stays visible.
+- **Facts**: rendered at 300 ppi, 96 samples. `--print FOLDER` writes `uphill-mix-print.png` and `.pdf`. The render and the `.blend` file are not in git.
+
 ## uphill-3d-illustrated.png
 - **Role**: A trial of map 8 with the land, the wall and the water as a 3D model in Blender. Labels, panel and numbers are those of `uphill.py`.
 - **Source**: `model.npz` of `projects/central-arizona-project`, and the same layers as `uphill-illustrated.png`.

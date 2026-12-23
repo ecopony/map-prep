@@ -332,7 +332,7 @@ def heading(d, x, y, s):
     d.label(x, y, s, 13, 'Ink', style='Bold', tracking=90)
 
 
-def draw_panel(d, x0, y0, x1, y1):
+def draw_panel(d, x0, y0, x1, y1, water='band'):
     g = shapely.box(x0, y0, x1, y1)
     d.props(d.shape(path_d(g), 'Panel', 'Panel'), opacity=88)
     x, y = x0 + 22, y0 + 32
@@ -344,7 +344,7 @@ def draw_panel(d, x0, y0, x1, y1):
         d.label(x, y + 21 + i * 17, s, 13.5)
     y += 21 + 4 * 17 + 12
     d.shape(path_d(shapely.box(x, y - MAF / 2, x + 44, y + MAF / 2), 0), 'Key band', 'Water')
-    d.label(x + 58, y - 3, 'The band is the water still in the canal.', 13.5)
+    d.label(x + 58, y - 3, f'The {water} is the water still in the canal.', 13.5)
     d.label(x + 58, y + 14, 'This wide: 1 million acre-feet a year.', 13.5)
     y += 48
     heading(d, x, y, 'WHAT IT TAKES')
@@ -382,8 +382,11 @@ def draw_land(d):
     d.shape(path_d(lakes, 1), 'Lakes', 'River')
 
 
-def draw(stem, folded=True, scene=None, flag=False):
-    """scene: a render of uphill_3d.py that takes the place of the relief, the wall and the band."""
+def draw(stem, folded=True, scene=None, model=None, flag=False):
+    """scene: a render of uphill_3d.py in place of the relief, the wall and the band.
+    model: a render with only the wall, the band and their shadow, on the relief of this sheet.
+    """
+    solid = scene or model
     wall, band, steps, plants = build_wall()
     frame = shapely.box(0, 0, W, H)
     d = Drawing('Uphill Toward Money', W, H, COLORS)
@@ -408,7 +411,9 @@ def draw(stem, folded=True, scene=None, flag=False):
 
         d.layer('Wall')
         _, _, base = read_wall()
-        if not scene:
+        if model:
+            d.image(model, 'Wall, water and shadow')
+        if not solid:
             foot = shapely.union_all([wall]).intersection(frame)
             shadows = (((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)) if folded
                        else ((9, 7, 14), (5, 4, 20), (2.5, 2, 26)))
@@ -422,8 +427,9 @@ def draw(stem, folded=True, scene=None, flag=False):
             else:
                 d.props(d.shape(path_d(wall, 0), 'Wall', 'Wall'), opacity=86)
         for feet, line in heights(wall).items():
-            d.props(d.stroke(line_d(line.difference(band) if scene else line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
-        if not scene:
+            line = line.difference(band) if solid else line     # the render has the band
+            d.props(d.stroke(line_d(line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
+        if not solid:
             d.stroke(line_d(shapely.LineString(base).simplify(.1)), 'Aqueduct on the ground', 'Ink', 1.1)
             d.shadow(translate(band, 1.5, 4), 'Band shadow', 34)
             d.shape(path_d(band, 0), 'Water in the canal', 'Water')
@@ -455,7 +461,7 @@ def draw(stem, folded=True, scene=None, flag=False):
         halo(d, 62, 246, 'A saying in the West', 13, 'Soft ink')
 
         d.layer('Panel')
-        draw_panel(d, 632, 1178, 1184, 1548)
+        draw_panel(d, 632, 1178, 1184, 1548, 'pipe' if solid else 'band')
         for i, s in enumerate(('Water delivered in 2018, before the', 'cuts on the Colorado: 1.48 million',
                                'acre-feet. In 2025: 0.87 million.')):
             halo(d, 62, 1492 + i * 19, s, 15, style='Medium')

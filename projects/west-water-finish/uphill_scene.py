@@ -75,25 +75,46 @@ def land(m, spec):
     obj.data.materials.append(mat)
 
 
-def calm(foot, size=9):
-    """The canal without its small bends, which would make the wall look corrugated."""
-    out, bell = foot.copy(), np.exp(-.5 * (np.arange(-3 * size, 3 * size + 1) / size) ** 2)
-    pad = 3 * size
+def clear_ground(spec):
+    """A plane that takes the shadow and hides what is below it, and is clear in the image."""
+    bpy.ops.mesh.primitive_plane_add(size=9000, location=(spec['width'] / 2, -spec['height'], 0))
+    bpy.context.object.data.materials.append(material('ground', linear('#38393A'), .95, .1))
+    bpy.context.object.is_shadow_catcher = True
+
+
+def calm(foot, size=4.0, step=.25):
+    """The canal without its small bends, which would make the wall look corrugated.
+
+    Evened out by distance (points), not by row: rows are far apart in the tunnels, and some lie
+    on the same point. Returns the canal at each row, the canal at even steps, and the row that
+    each step belongs to, whole and with its fraction.
+    """
+    far = np.r_[0, np.cumsum(np.hypot(*np.diff(foot, axis=0).T))]
+    even = np.arange(0, far[-1] + step, step)
+    pad = int(3 * size / step)
+    bell = np.exp(-.5 * (np.arange(-pad, pad + 1) * step / size) ** 2)
+    out, clean = foot.copy(), np.empty((len(even), 2))
     for j in (0, 1):
-        v = foot[:, j]
+        v = np.interp(even, far, foot[:, j])
         v = np.r_[2 * v[0] - v[pad:0:-1], v, 2 * v[-1] - v[-2:-pad - 2:-1]]
-        out[:, j] = np.convolve(v, bell / bell.sum(), 'valid')
-    return out
+        clean[:, j] = np.convolve(v, bell / bell.sum(), 'valid')
+        out[:, j] = np.interp(far, even, clean[:, j])
+    row = np.clip(np.searchsorted(far, even, 'right') - 1, 0, len(foot) - 1)
+    return out, clean, row, np.interp(even, far, np.arange(len(foot)))
 
 
 def wall(m, spec):
     """A slab along the canal, from below the land to the water level."""
-    foot, level = m['foot'], m['level']
-    n = len(foot)
-    even = calm(foot)
+    _, even, row, part = calm(m['foot'])
+    n = len(even)
     # The slab ends at the center of the pipe that lies on it.
     wide = dict(spec['pipes'])
-    level = level - np.array([wide[p] / 2 for p in m['plant']]) / float(m['up'])
+    plant = m['plant'][row]
+    after = np.minimum(row + 1, len(m['level']) - 1)
+    level = m['level'][row]
+    run = m['plant'][after] == plant               # between two plants the level is a slope
+    level = np.where(run, level + (m['level'][after] - level) * (part - row), level)
+    level = level - np.array([wide[p] / 2 for p in plant]) / float(m['up'])
     way = np.gradient(even, axis=0)
     way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
     side = np.column_stack((-way[:, 1], way[:, 0])) * spec['thick'] / 2
@@ -138,7 +159,7 @@ def ball(at, r, mat):
 
 def water(m, spec):
     mat = material('water', linear(spec['water']), .22, .5, coat=.6, glow=spec['glow'])
-    foot, level, plant = calm(m['foot']), m['level'], m['plant']
+    foot, level, plant = calm(m['foot'])[0], m['level'], m['plant']
     tilt, up = float(m['tilt']), float(m['up'])
     out, before = [], None
     for number, wide in spec['pipes']:
@@ -155,7 +176,7 @@ def water(m, spec):
         step = max(r * .25, .4)
         at = np.linspace(0, gap[-1], max(int(gap[-1] / step), 2))
         p = np.column_stack([np.interp(at, gap, p[:, j]) for j in range(3)])
-        size = max(int(r * .8 / step), 1)          # bends smaller than the pipe go away
+        size = max(int(r * 1.8 / step), 1)          # bends smaller than the pipe go away
         for j in (0, 1):
             pad = np.r_[2 * p[0, j] - p[size:0:-1, j], p[:, j], 2 * p[-1, j] - p[-2:-size - 2:-1, j]] \
                 if len(p) > size + 1 else None
@@ -167,7 +188,7 @@ def water(m, spec):
             start[:2] = p[0, :2]
         riser = np.array([start, p[0]])
         out += [pipe(p, r, mat, f'run {number}'), pipe(riser, r, mat, f'lift {number}'),
-                ball(p[0], r, mat), ball(start, r, mat), ball(p[-1], r, mat)]
+                ball(p[0], r, mat), ball(start, r * .98, mat), ball(p[-1], r, mat)]
         before = p[-1]
     return out
 
@@ -193,7 +214,10 @@ def main():
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
     scene = bpy.context.scene
-    land(m, spec)
+    if spec['mix']:
+        clear_ground(spec)
+    else:
+        land(m, spec)
     blue = [wall(m, spec), *water(m, spec)]
 
     tilt, up = float(m['tilt']), float(m['up'])
@@ -240,7 +264,8 @@ def main():
     scene.render.resolution_y = round(spec['height'] * spec['ppi'] / 72)
     scene.view_settings.view_transform = 'Standard'
     scene.render.image_settings.file_format = 'PNG'
-    scene.render.image_settings.color_mode = 'RGB'
+    scene.render.film_transparent = spec['mix']
+    scene.render.image_settings.color_mode = 'RGBA' if spec['mix'] else 'RGB'
     scene.render.filepath = spec['out']
     if spec.get('blend'):
         bpy.ops.wm.save_as_mainfile(filepath=spec['blend'])
