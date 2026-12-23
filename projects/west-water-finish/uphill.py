@@ -73,7 +73,7 @@ CREDIT = ('Aqueduct: U.S. Bureau of Reclamation. Plants, lifts and water deliver
           'HydroRIVERS, Lehner & Grill (2013), hydrosheds.org. Relief: produced using Copernicus',
           'WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided',
           'under COPERNICUS by the European Union and ESA; all rights reserved. Borders: Natural',
-          'Earth. Map by Edward Copony.')
+          'Earth. Electricity of homes: U.S. Energy Information Administration. Map by Edward Copony.')
 
 
 def to_page(geom):
@@ -338,14 +338,18 @@ def draw_borders(d, frame):
         return shapely.union_all(shapely.intersection(to_page(np.array(g)), frame))
     border = lines('border')
     states = lines('states').difference(border.buffer(1.5))
-    for g, name, weight, dash in ((states, 'State lines', 1.1, [11, 4.5, 0, 4.5]),
-                                  (border, 'Border with Mexico', 1.5, [15, 5, 0, 5, 0, 5])):
+    names = shapely.box(640, 425, 1048, 640)       # the plant names and their lines
+    for g, name, weight, dash, strong in (
+            (states.difference(names), 'State lines', 1.1, [11, 4.5, 0, 4.5], 85),
+            (states.intersection(names), 'State line behind names', 1.1, [11, 4.5, 0, 4.5], 32),
+            (border, 'Border with Mexico', 1.5, [15, 5, 0, 5, 0, 5], 85)):
         if 'Multi' in g.geom_type:
             g = shapely.line_merge(g)
-        d.props(d.stroke(line_d(g.simplify(.15)), f'{name}, band', 'Border', 6), opacity=13)
+        d.props(d.stroke(line_d(g.simplify(.15)), f'{name}, band', 'Border', 6),
+                opacity=13 * strong / 85)
         ref = d.stroke(line_d(g.simplify(.15)), name, 'Border', weight)
         d.cmd('stroke.set', ids=[ref], dash=dash)
-        d.props(ref, opacity=85)
+        d.props(ref, opacity=strong)
 
 
 def gpd_file():
@@ -377,8 +381,8 @@ def draw_panel(d, x0, y0, x1, y1, water='band'):
     heading(d, x, y, 'WHAT IT TAKES')
     for i, s in enumerate(('The 14 lifts add up to 2,906 feet. The 14th, Snyder',
                            'Hill, is on a branch to the city of Tucson. In 2013',
-                           'the project needed 2.8 million megawatt-hours to',
-                           'deliver 1.6 million acre-feet.')):
+                           'the project needed 2.8 million megawatt-hours: more',
+                           'than 200,000 Arizona homes use in a year.')):
         d.label(x, y + 21 + i * 17, s, 13.5)
     small_map(d, x1 - 22 - 172, y0 + 24, 172)
     for i, s in enumerate(CREDIT):
@@ -390,7 +394,9 @@ def draw_water(d, steps):
     notes = ((steps[0][0] + 28, steps[0][1] + 64, '1.48', 'million acre-feet'),
              (steps[4][0] + 26, steps[4][1] + 56, '1.01', 'past Phoenix'),
              (steps[6][0] + 14, steps[6][1] + 76, '0.23', 'past the farms'),
-             (steps[6][0] + 14, steps[6][1] + 94, '', 'of Pinal County'))
+             (steps[6][0] + 14, steps[6][1] + 94, '', 'of Pinal County'),
+             (steps[12][0] + 5, steps[12][1] + 72, '0.04', 'to the'),
+             (steps[12][0] + 5, steps[12][1] + 88, '', 'end'))
     for x, y, number, words in notes:
         if number:
             d.label(x, y, number, 21, 'On wall', style='Bold')
