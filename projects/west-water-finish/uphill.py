@@ -38,7 +38,7 @@ FOOT = page.FOOT_UP
 LAKE = 448                             # feet, as in main.py
 
 GROUND, DARK, BRIGHT = '#38393a', '#101011', '#8b8c8e'
-COLORS = {'Ground': GROUND, 'Ink': '#F4F4F2', 'Soft ink': '#B9BABB', 'Faint': '#77797B',
+COLORS = {'Ground': GROUND, 'Ink': '#F4F4F2', 'Soft ink': '#B9BABB', 'Faint': '#77797B', 'State name': '#D2D3D3',
           'Water': '#A9E0F4', 'Wall': '#2F7FA3', 'Wall line': '#7FC0DA', 'River': '#5F7F8D',
           'Border': '#9A9B9D', 'Shadow': '#000000', 'Panel': '#222324',
           'Soft shadow': '#000000', 'Line': '#1B1C1D'}
@@ -161,7 +161,12 @@ def draw_plants(d, steps, plants):
 def draw_places(d):
     for name, lonlat in STATES.items():
         x, y = place(lonlat)
-        halo(d, x, y, name, 15, 'Soft ink', style='Medium', justify='center', tracking=620)
+        style = dict(style='Medium', justify='center', tracking=620)
+        # The name floats above the land: the light of the wall, and a soft edge in 4 steps.
+        for weight, opacity in ((6.5, 9), (4.6, 11), (2.8, 14), (1.2, 17)):
+            ref = d.label(x + 5, y + 6.5, name, 16, 'Shadow', **style)
+            d.multiply(d.outline(ref, 'Shadow', weight, join='round'), opacity)
+        d.label(x, y, name, 16, 'State name', **style)
 
 
 def draw_cities(d):
