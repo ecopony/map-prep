@@ -59,6 +59,46 @@
 - **Print files**: `uv run colorado.py --print ~/geospatial-resources/water-in-the-west/output` also writes `colorado-print.png` (5100 x 6600 px, 300 ppi) and `colorado-print.pdf` (17 x 22 in). They are not in git. Checked against the sheet: same content. No paper print made yet.
 - **Gila**: the label at the river gives the 0.02 that reaches the Colorado (`gila` in `ledger.csv`), because the basin is large and the reader looks for it.
 
+## uphill-illustrated.png
+- **Role**: Finished sheet of map 8, "Uphill Toward Money": the Central Arizona Project as a wall as high as its water, on an oblique map seen toward 68°.
+- **Source**: `profile.csv`, `plants.csv`, `relief.png` and `page.py` of `projects/central-arizona-project`; rivers, lakes and borders from the base map of map 6 (`$COLORADO_CONTEXT`, `basemap.gpkg` of `colorado-ledger`).
+- **Processing**: `uv run uphill.py`, about 5 s. The band hangs from the top edge of the wall, so its upper side is the true height. 20 points of width are 1 million acre-feet. State lines are dash and dot on a soft band; the line with Mexico has 2 dots. The box on the small map is the ground of the 4 page corners. The light on the wall is a picture (`wall_picture`): each face is light or dark from the direction of the canal, evened out over 3 miles, and gets darker toward the ground. It shows form only; no number is in the shade. The folds have half of their first contrast, because they took the eye from the steps and the band. The state names float on a soft shadow in the direction of the wall shadow.
+- **Rationale**: Made 2026-12-23. The user chose the wall over a staircase below a map, 68° over 5 other views, 2018 over a shortage year, and black and gray over the yellow of map 6 and six other color sets. Blue is only for water. Charcoal and not black, so that the relief shows. The title is from the saying "water flows uphill toward money", which was in print by 1973; the sheet calls it "a saying in the West" and does not credit Reisner, who quotes it.
+- **Limits**: lifts are rounded to 5 feet because they come from a chart. The energy (2.8 million MWh for 1.6 million acre-feet) is what CAP told its board in 2013. "More than 200,000 Arizona homes": EIA table 5a gives 1,061 kWh a month for an Arizona residential customer (2012 data; the year is from the search result, not from the table), which makes 220,000; the values found for 2014 and 2015 (1,013 and 1,028) make 230,000 and 227,000. The table for 2013 was not found. Tucson is behind the wall.
+- **Facts**: 2550 x 3300 px PNG, 150 ppi; `.vectorcraft` file next to it (not in git). `--print FOLDER` writes `uphill-print.png` (300 ppi) and `uphill-print.pdf`.
+
+## uphill-flat-illustrated.png
+- **Role**: The second version of the sheet of map 8, with the wall in one flat blue and a shorter shadow. All the rest is the same as `uphill-illustrated.png`.
+- **Processing**: `uv run uphill.py --flat`.
+- **Rationale**: Made 2026-12-23. The user kept both versions, then chose the wall with soft folds for the final sheet.
+- **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-flat-print.png` and `.pdf`.
+
+## uphill-flag-illustrated.png
+- **Role**: `uphill-illustrated.png` with an homage to the flag of Arizona: 13 faint gray rays above Phoenix, a star for Phoenix, and the blue wall as the lower half of the flag.
+- **Processing**: `uv run uphill.py --flag`. The rays are black at 13% (7, red on the flag) and white at 6.5% (6, gold on the flag), below the rivers and the wall.
+- **Rationale**: Made 2026-12-23, an idea of the user. The main route also has 13 pumping plants; the sheet does not say so. The rays carry no data. Not chosen yet.
+- **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-flag-print.png` and `.pdf`.
+
+## uphill-mix-illustrated.png
+- **Role**: Map 8 with the wall and the water from Blender on the relief, the rays and the star of `uphill-flag-illustrated.png`.
+- **Processing**: `uv run uphill_3d.py --mix`. Blender draws the wall, the pipe and their shadow on a clear ground (shadow catcher). `screen_shadow` changes the shadow from linear light to screen colors; without it the shadow is almost black. The canal is evened out by distance, not by row, because rows are far apart in the tunnels and the pipe turned back on itself there.
+- **Rationale**: Made 2026-12-23. The user liked the 3D water, but the land of the full 3D version is flat and gray. The sun is higher than in the full 3D version, so the shadow is shorter and the land stays visible.
+- **Facts**: rendered at 300 ppi, 96 samples. `--print FOLDER` writes `uphill-mix-print.png` and `.pdf`. The render and the `.blend` file are not in git.
+- **Look of the pipe**: `--style` takes a name from `STYLES` in `uphill_scene.py`. `--test` renders one part of the page in several styles at low quality, about 6 seconds each, to `uphill-test.png` (not in git). The user said that `soft` looks like toothpaste and chose a look between `sections` and `metal` on 2026-12-23. That is `satin`: straight sections with thin joint rings and a little metal. The rings are 9% wider than the pipe; the pipe itself has the true width. The sections stay within 0.16 of the pipe radius of the path.
+
+## uphill-mix-tan-illustrated.png
+- **Role**: `uphill-mix-illustrated.png` on tan desert land, with clay and cream rays and a copper star, nearer to the colors of the Arizona flag.
+- **Processing**: `uv run uphill_3d.py --mix --look tan --reuse`, about 10 seconds. It uses the last render again, because the land is not in the render. `TAN` in `uphill.py` holds the colors; the black shadow of the render gets the brown shadow color.
+- **Rationale**: Made 2026-12-23, asked for by the user next to the charcoal version. Sand with a little pink: the user wants no yellow paper after map 6 and rejected darker browns before. The user chose this look for the final sheet on 2026-12-23. The state names are dark and SemiBold on a weak shadow, because the first ones were hard to read. The label "0.04 to the end" (42,095 acre-feet in 2018) is there because the last pipe is too thin to notice, and the state line is fainter behind the plant names.
+- **Facts**: `--print FOLDER` writes `uphill-mix-tan-print.png` and `.pdf`.
+
+## uphill-3d-illustrated.png
+- **Role**: A trial of map 8 with the land, the wall and the water as a 3D model in Blender. Labels, panel and numbers are those of `uphill.py`.
+- **Source**: `model.npz` of `projects/central-arizona-project`, and the same layers as `uphill-illustrated.png`.
+- **Processing**: `uv run uphill_3d.py`; `uphill_scene.py` is the scene. Cycles, orthographic camera at asin(0.6) above the horizon, which is the projection of `page.py`, so all labels stay in place. The water is a round pipe, which has its true width from every side. Rivers, lakes and borders are a texture on the land. The sun is at the upper left; a second light shines only on the blue parts.
+- **Limits**: small bends of the canal are evened out in the wall and the pipe. The land is 7 times too high, without shapes wider than about 60 km, and is lowered or raised to height 0 at the canal.
+- **Facts**: made 2026-12-23 at 150 ppi and 48 samples. The render and the `.blend` file are not in git.
+
 ## Credits of the sheets with hillshade
 - **Sheets**: `rivers-illustrated.png`, `reservoirs-illustrated.png`. Their relief is `relief_national_3km.tif`, which comes from Copernicus GLO-90.
 - **On the sheet** *(added 2026-12-22)*: the Copernicus license asks for its notice word for word on adapted data (`RELIEF_CREDIT` in `sheets.py`; do not shorten it). HydroRIVERS asks for Lehner & Grill (2013) and hydrosheds.org. The credits are 10.5 pt, before 11.5, and the key of the reservoirs sheet is 8 pt higher.
