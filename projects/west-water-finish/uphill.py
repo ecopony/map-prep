@@ -48,7 +48,7 @@ CHARCOAL = {'Ground': '#38393a', 'Ink': '#F4F4F2', 'Soft ink': '#B9BABB', 'Faint
             'Ray light': '#F4F4F2'}
 # Sand with a little pink: the user wants no yellow paper after map 6, and rejected dark browns.
 TAN = {**CHARCOAL, 'Ground': '#CDB297', 'Ink': '#2A201B', 'Soft ink': '#5E4A3B', 'Faint': '#B9977A',
-       'State name': '#46342A', 'River': '#3F7C98', 'Border': '#6E5646', 'Shadow': '#3A2416',
+       'State name': '#20150F', 'River': '#3F7C98', 'Border': '#6E5646', 'Shadow': '#3A2416',
        'Panel': '#F1E6D7', 'Soft shadow': '#5A3E2B', 'Line': '#FBF3E7', 'Number': '#17506E',
        'Title': '#1D6186', 'Star': '#C8632B', 'Star edge': '#FFF6E6', 'Ray dark': '#A5482A',
        'Ray light': '#FFF3DC'}
@@ -232,12 +232,13 @@ def draw_plants(d, steps, plants):
 def draw_places(d):
     for name, lonlat in STATES.items():
         x, y = place(lonlat)
-        style = dict(style='Medium', justify='center', tracking=620)
+        tan = LOOK['name'] == 'tan'                # dark letters: bolder, on a weaker shadow
+        style = dict(style='SemiBold' if tan else 'Medium', justify='center', tracking=620)
         # The name floats above the land: the light of the wall, and a soft edge in 4 steps.
         for weight, opacity in ((6.5, 9), (4.6, 11), (2.8, 14), (1.2, 17)):
             ref = d.label(x + 5, y + 6.5, name, 16, 'Shadow', **style)
-            if LOOK['name'] == 'tan':              # dark letters need a lighter shadow
-                opacity *= .55
+            if tan:
+                weight, opacity = weight * 1.3, opacity * .3
             d.multiply(d.outline(ref, 'Shadow', weight, join='round'), opacity)
         d.label(x, y, name, 16, 'State name', **style)
 

@@ -89,7 +89,7 @@
 ## uphill-mix-tan-illustrated.png
 - **Role**: `uphill-mix-illustrated.png` on tan desert land, with clay and cream rays and a copper star, nearer to the colors of the Arizona flag.
 - **Processing**: `uv run uphill_3d.py --mix --look tan --reuse`, about 10 seconds. It uses the last render again, because the land is not in the render. `TAN` in `uphill.py` holds the colors; the black shadow of the render gets the brown shadow color.
-- **Rationale**: Made 2026-12-23, asked for by the user next to the charcoal version. Sand with a little pink: the user wants no yellow paper after map 6 and rejected darker browns before. Not chosen yet.
+- **Rationale**: Made 2026-12-23, asked for by the user next to the charcoal version. Sand with a little pink: the user wants no yellow paper after map 6 and rejected darker browns before. The user chose this look for the final sheet on 2026-12-23. The state names are dark and SemiBold on a weak shadow, because the first ones were hard to read.
 - **Facts**: `--print FOLDER` writes `uphill-mix-tan-print.png` and `.pdf`.
 
 ## uphill-3d-illustrated.png
