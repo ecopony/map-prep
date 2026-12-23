@@ -147,7 +147,7 @@ def wall_picture(path, ppi=300, smooth=3.0):
     # The normal of the side that the reader sees, against a light from the left and the front.
     side = np.where(tx >= 0, 1, -1)
     light = (side * td * -.8 + np.abs(tx) * .6) / length
-    face = np.clip(.95 + .42 * (light - .6), .55, 1.3)
+    face = np.clip(.95 + .21 * (light - .6), .75, 1.12)   # more than this hides the steps
     top = foot[:, 1] - (line.level_ft.to_numpy() - LAKE) * FOOT
 
     w, h = int(W * k), int(H * k)

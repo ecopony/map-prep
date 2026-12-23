@@ -70,7 +70,7 @@
 ## uphill-folded-illustrated.png
 - **Role**: The second version of the sheet of map 8. Only the wall and its shadow on the land differ from `uphill-illustrated.png`.
 - **Processing**: `uv run uphill.py --folded`. The light on the wall is a picture (`wall_picture`): each face is light or dark from the direction of the canal, evened out over 3 miles, and gets darker toward the ground. It shows form only; no number is in the shade. The shadow on the land is longer.
-- **Rationale**: Made 2026-12-23. The user asked for more depth in the wall, was not sure that this is better, and keeps both versions. No choice yet.
+- **Rationale**: Made 2026-12-23. The user asked for more depth in the wall, was not sure that this is better, and keeps both versions. The folds then got half of their first contrast, because they took the eye from the steps and the band. No choice yet.
 - **Facts**: 2550 x 3300 px PNG, 150 ppi. `--print FOLDER` writes `uphill-folded-print.png` and `.pdf`.
 
 ## Credits of the sheets with hillshade
