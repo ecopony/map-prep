@@ -1,6 +1,6 @@
 """The Central Arizona Project as a route with height and water (Water in the West, map 8).
 
-    uv run main.py [--fetch] [--dem colorado_elevation.tif]
+    uv run main.py [--fetch] [--dem colorado_elevation.tif] [--year 2018]
 
 Joins the main stem of the aqueduct from Reclamation's conveyance lines (USBR_DIR), puts the
 14 plants on it, and calculates the water level and the water that is left at each mile.
@@ -143,6 +143,7 @@ def main():
     parser.add_argument('--fetch', action='store_true')
     parser.add_argument('--dem', default=os.getenv('COLORADO_DEM'),
                         help='elevation in metres, EPSG:26912 (projects/colorado-ledger/basemap.py)')
+    parser.add_argument('--year', type=int, choices=(2018, 2025), default=2018)
     args = parser.parse_args()
     cap = Path(os.environ['CAP_DIR'])
     plant_file = cap / 'cap-open-data' / 'Pumping_Plants-0.geojson'
@@ -170,8 +171,8 @@ def main():
     assert all(a['mile'] < b['mile'] for a, b in zip(plants, plants[1:])), 'plants out of order'
     ends = levels(pieces, plants, args.dem)
 
-    rows = deliveries.by_reach()
-    left = deliveries.TOTAL
+    rows = deliveries.by_reach(args.year)
+    left = sum(r[2] for r in rows)
     for number, plant in enumerate(plants, 1):
         plant['number'] = number
         plant['water_af'] = left                 # what this plant lifts
@@ -207,7 +208,7 @@ def main():
                           round(p['level_after_ft'] - share * p['loss_ft'], 1), k + 1])
     with open(OUT / 'deliveries.csv', 'w', newline='') as f:
         out = csv.writer(f)
-        out.writerow(['reach_after_plant', 'place', 'acre_feet_2025'])
+        out.writerow(['reach_after_plant', 'place', f'acre_feet_{args.year}'])
         out.writerows(rows)
     print(f'{mile[-1]:.1f} miles, {len(pieces)} pieces')
     print((OUT / 'plants.csv').read_text())

@@ -1,10 +1,16 @@
-"""Water delivered by the Central Arizona Project in 2025, by user and by place.
+"""Water delivered by the Central Arizona Project in 2018 or 2025, by user and by place.
 
 Typed from two CAP reports, in acre-feet: "Deliveries by Rate 2025" (USERS) and "Deliveries by
 Recharge Facilities 2025" (RECHARGE), both run 2026-01-29. `by_reach` stops if a table does not
 add up to its printed total. The reach of a recharge site or a city is our reading (PLACE):
 CAP does not publish deliveries by turnout.
+
+2018 (water_2018.csv) is the "Monthly Deliveries" report: each row is a user, or "user @ site".
+It is the year of the sheet, because Arizona had no cuts then; 2025 was a shortage year.
 """
+import csv
+from pathlib import Path
+
 FEDERAL_TOTAL, CITY_TOTAL, WHEELING_TOTAL, TOTAL = 323497, 546317, 1983, 871797
 
 FEDERAL = {
@@ -75,9 +81,9 @@ RECHARGE = {
 
 # The reach that serves a place. A reach has the name of the plant at its start.
 PLACE = {
-    'Little Harquahala': ['TID'],
+    'Little Harquahala': ['TID', 'HVID'],
     'Hassayampa': [
-        'Roosevelt ID', 'SRP', 'AFRP', 'GRUSP', 'HMRP',
+        'Roosevelt ID', 'SRP', 'AFRP', 'GRUSP', 'HMRP', 'MWD', 'Wetlands', 'CAGRD',
         'APS', 'Avondale', 'AZ State Land', 'AZWC White Tank', 'Buckeye', 'Carefree',
         'Cave Creek', 'Chandler', 'Chaparral City', 'Del Webb', 'EPCOR AF', 'EPCOR PV',
         'EPCOR SC', 'EPCOR ST', 'Glendale', 'Goodyear', 'Maricopa Parks', 'Peoria', 'Phoenix',
@@ -85,18 +91,50 @@ PLACE = {
     'Salt-Gila': [
         'NMIDD', 'QCID', 'RWCD', 'SMRP', 'HIDD', 'PVRRF', 'MAR 1B', 'MAR 5', 'MAR 6B', 'MAR 8B',
         'AZWC Superstition', 'Freeport-Morenci', 'Gilbert', 'GRIC', 'Mesa', 'Queen Creek',
-        'Tonto Hills', 'WUCFD'],
+        'Tonto Hills', 'WUCFD', 'SCIDD', 'Freeport-Miami'],
     'Brady': ['MSIDD', 'CAIDD', 'Ak-Chin', 'AZWC Casa Grande', 'Eloy', 'Tohono Oodham ST'],
     'Picacho': ['Kai-Red Rock'],
     'Red Rock': ['CMID', 'LSCRP', 'AVRP'],
     'Twin Peaks': ['BKW'],
     'Sandario': ['CAVSARP', 'BKW-Milewide'],
     'Brawley': ['SAVSARP'],
-    'Black Mountain': ['PMRRP', 'FICO', 'ASARCO', 'Pascua Yaqui', 'Tohono Oodham SX', 'Vail'],
+    'Black Mountain': ['PMRRP', 'FICO', 'ASARCO', 'Pascua Yaqui', 'Tohono Oodham SX', 'Vail',
+                       'Tucson'],
 }
 
 
-def by_reach():
+TOTAL_2018 = 1479230
+SMALL_2018 = {'Temporary Uses'}      # 806 acre-feet with no place
+
+
+def by_reach_2018():
+    reach = {place: name for name, places in PLACE.items() for place in places}
+    water = {}
+    with open(Path(__file__).parent / 'water_2018.csv') as f:
+        for row in csv.DictReader(f):
+            name = row['row'].split('] ')[-1]
+            user, at, site = name.partition(' @')
+            if at:
+                # One row has lost its site in the report; the user's other water is at RWCD.
+                place = site.strip() or 'RWCD'
+                place = 'Wetlands' if place.startswith('Wetlands') else place
+            else:
+                place = (user.replace(',', '').replace("O'odham - ", 'Oodham ')
+                         .replace('WUCFD Apache Junction', 'WUCFD').replace(' DWID', '')
+                         .replace(' WC', '').replace('Maricopa Cty P&R', 'Maricopa Parks')
+                         .replace(' Utilities', ''))
+            place = 'small uses' if place in SMALL_2018 else place
+            water[place] = water.get(place, 0) + int(row['acre_feet'])
+    assert abs(sum(water.values()) - TOTAL_2018) <= 5, sum(water.values())
+    return [(reach.get(place, 'Hassayampa') if place == 'small uses' else reach[place],
+             place, amount) for place, amount in water.items()]
+
+
+def by_reach(year):
+    return {2018: by_reach_2018, 2025: by_reach_2025}[year]()
+
+
+def by_reach_2025():
     """[(reach, place, acre-feet)], each acre-foot one time."""
     for table, total in ((FEDERAL, FEDERAL_TOTAL), (CITY, CITY_TOTAL), (WHEELING, WHEELING_TOTAL)):
         assert sum(table.values()) == total, (sum(table.values()), total)
@@ -128,10 +166,3 @@ def by_reach():
     assert sum(r[2] for r in rows) == TOTAL
     return rows
 
-
-if __name__ == '__main__':
-    totals = {}
-    for name, place, amount in by_reach():
-        totals[name] = totals.get(name, 0) + amount
-        print(f'{name:18} {place:20} {amount:8,}')
-    print(totals)

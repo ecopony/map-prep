@@ -2,7 +2,7 @@
 
 **Map**: Water in the American West, Act II, map 8: the Central Arizona Project. The sheet draws the profile as a wall that stands on an oblique map, seen toward 68° (brief: `brain/projects/mapmaking/projects/west-water-central-arizona-project/brief.md`).
 **Script**: `main.py`, with the delivery tables in `deliveries.py` (branch `worktree-central-arizona-project`, 2026-12-23)
-**Overview**: The main stem of the aqueduct as one line in flow order, its pumping plants, the water level at each mile, and the water that is left after each plant. `profile.csv` has all that the wall needs: x, y, mile and level. The three CSV files are tracked, because they are the data of the map. Plants are numbered 1–13 on the main stem. Snyder Hill is not on it.
+**Overview**: The main stem of the aqueduct as one line in flow order, its pumping plants, the water level at each mile, and the water that is left after each plant (2018). `profile.csv` has all that the wall needs: x, y, mile and level. The three CSV files are tracked, because they are the data of the map. Plants are numbered 1–13 on the main stem. Snyder Hill is not on it.
 
 ## central_arizona_project.gpkg
 ### route
@@ -39,8 +39,8 @@
 
 ## deliveries.csv
 - **Role**: Where the water leaves, for the width of the line.
-- **Source**: CAP, "Deliveries by Rate 2025" and "Deliveries by Recharge Facilities 2025" (both run 2026-01-29).
+- **Source**: 2018 (the default): CAP, "Monthly Deliveries, Calendar Year 2018" (run 2019-02-21), copied to `water_2018.csv`, one line for each row of the report. 2025 (`--year 2025`): CAP, "Deliveries by Rate 2025" and "Deliveries by Recharge Facilities 2025" (both run 2026-01-29).
 - **Processing**: `deliveries.py`. Water stored at a recharge site is counted at the site, and only the rest at its user. The script stops if a table does not have its printed total.
-- **Rationale**: Made 2026-12-23. 2025 is the last full year. It was a shortage year: 871,797 acre-feet, against 1.42 million a year at the river in 2006–2025 (map 6). The recharge sites matter: Phoenix stored 27,216 acre-feet near Tucson.
-- **Limits**: CAP does not publish deliveries by turnout, so the reach of each place is our reading (`PLACE`). The least certain are Mesa and Gilbert (before or after Salt-Gila), and the order of the recharge sites between Red Rock and San Xavier. Losses to air and ground, and water into or out of Lake Pleasant, are not counted.
-- **Facts** *(measured 2026-12-23)*: 871,797 acre-feet. After Hassayampa 863,463 are left, after Phoenix (at Salt-Gila) 520,368 (60%), at Brady 285,785, at the last plant 39,349 (4.5%).
+- **Rationale**: Made 2026-12-23, first with 2025. Changed the same day to 2018, because the user asked "why show a shortage year?": the sheet is about the machine at normal work, and the shortage is the subject of map 10. 2018 is before the first cuts and near the 1.5 million acre-feet of the design. The recharge sites matter: Phoenix and Tucson store water far from the city.
+- **Limits**: CAP does not publish deliveries by turnout, so the reach of each place is our reading (`PLACE`). The least certain are Mesa and Gilbert (before or after Salt-Gila), and the order of the recharge sites between Red Rock and San Xavier. One 2018 row (560 acre-feet) has lost its site and is put at RWCD; 806 acre-feet of temporary uses have no place and are put at Phoenix. Losses to air and ground, and water into or out of Lake Pleasant, are not counted.
+- **Facts** *(measured 2026-12-23)*: 2018: 1,479,230 acre-feet. Past Phoenix (at Salt-Gila) 1,010,774 (68%), at Brady 605,794, at Picacho 232,075, at the last plant 42,095 (2.8%). 2025: 871,797; 520,368 (60%); 285,785; 196,007; 39,349 (4.5%). The largest change is the farms of Pinal County, between Brady and Picacho: 373,719 against 89,778.
