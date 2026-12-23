@@ -215,6 +215,9 @@ def small_map(d, x0, y0, wide):
     line, _, _ = read_wall()
     route = shapely.LineString(small(line[['x', 'y']].drop_duplicates().to_numpy())).simplify(.2)
     d.stroke(line_d(route), 'Aqueduct', 'Water', 2)
+    x, y = small([degrees(-111.65, 35.05)])[0]
+    d.props(d.label(x, y + 4, 'AZ', 12, 'Ink', style='Medium', justify='center', tracking=120),
+            opacity=65)
     corners = shapely.Polygon(small(page.to_ground([(0, 0), (W, 0), (W, H), (0, H)])))
     d.props(d.shape(path_d(corners, 0), 'Area of the sheet', 'Ink'), opacity=13)
     d.props(d.stroke(path_d(corners, 0), 'Edge of the sheet', 'Ink', .9), opacity=70)
@@ -309,7 +312,7 @@ def draw(stem):
 
         d.layer('Places')
         draw_places(d)
-        draw_north(d, 1110, 130)
+        draw_north(d, 584, 1536)
 
         d.layer('Wall')
         foot = shapely.union_all([wall]).intersection(frame)
