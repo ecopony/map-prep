@@ -123,6 +123,56 @@ def build_wall():
     return shapely.union_all(wall), shapely.union_all(band).buffer(.6).buffer(-.6), steps, plants
 
 
+def wall_picture(path, ppi=300, smooth=3.0):
+    """The wall with light from the left: a clear picture the size of the sheet.
+
+    Each face takes its light from the direction of the canal, evened out over `smooth` miles,
+    and gets darker toward the ground. Far parts are drawn first, so near folds hide them.
+    """
+    line, _, foot = read_wall()
+    k = ppi / 72
+    mile = line.mile.to_numpy()
+    across, depth = foot[:, 0], -foot[:, 1] / page.TILT
+    even = np.arange(mile[0], mile[-1], .1)
+    size = int(smooth / .1)
+    bell = np.exp(-.5 * (np.arange(-3 * size, 3 * size + 1) / size) ** 2)
+
+    def slope(v):
+        v = np.gradient(np.interp(even, mile, v))
+        v = np.convolve(np.pad(v, 3 * size, 'edge'), bell / bell.sum(), 'valid')
+        return np.interp(mile, even, v)
+    tx, td = slope(across), slope(depth)
+    length = np.hypot(tx, td)
+    # The normal of the side that the reader sees, against a light from the left and the front.
+    side = np.where(tx >= 0, 1, -1)
+    light = (side * td * -.8 + np.abs(tx) * .6) / length
+    face = np.clip(.95 + .42 * (light - .6), .55, 1.3)
+    top = foot[:, 1] - (line.level_ft.to_numpy() - LAKE) * FOOT
+
+    w, h = int(W * k), int(H * k)
+    out = np.zeros((h, w, 4), np.float32)
+    color = np.array([int(COLORS['Wall'][i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+    for i in np.argsort(foot[:-1, 1] + foot[1:, 1]):
+        a, b = across[i] * k, across[i + 1] * k
+        if a == b:
+            continue
+        lo, hi = min(a, b), max(a, b)
+        for c in range(max(int(lo), 0), min(int(np.ceil(hi)) + 1, w)):
+            f = np.clip((c - a) / (b - a), 0, 1)
+            y0 = (top[i] + (top[i + 1] - top[i]) * f) * k
+            y1 = (foot[i, 1] + (foot[i + 1, 1] - foot[i, 1]) * f) * k
+            rows = np.arange(max(int(round(y0)), 0), min(int(round(y1)), h))
+            if not len(rows):
+                continue
+            up = (y1 - rows) / k                       # points above the ground
+            share = up / max((y1 - y0) / k, 1)
+            tone = (face[i] + (face[i + 1] - face[i]) * f) * (.74 + .40 * share)
+            tone *= 1 - .30 * np.exp(-up / 14)         # little light reaches the foot
+            out[rows, c, :3] = np.clip(color * tone[:, None], 0, 255)
+            out[rows, c, 3] = 255
+    Image.fromarray(np.uint8(out)).save(path)
+
+
 def heights(wall):
     """Lines of equal height on the wall, in feet above the sea."""
     line, _, foot = read_wall()
@@ -321,9 +371,12 @@ def draw(stem):
 
         d.layer('Wall')
         foot = shapely.union_all([wall]).intersection(frame)
-        for dx, dy, opacity in ((9, 7, 14), (5, 4, 20), (2.5, 2, 26)):
+        for dx, dy, opacity in ((20, 15, 8), (14, 10.5, 10), (9, 7, 14), (5, 4, 18), (2.5, 2, 24)):
             d.shadow(translate(foot, dx, dy), 'Wall shadow', opacity)
-        d.props(d.shape(path_d(wall, 0), 'Wall', 'Wall'), opacity=86)
+        d.shape(path_d(wall.buffer(-.4), 0), 'Wall', 'Wall')
+        shaded = Path(folder) / 'wall.png'
+        wall_picture(shaded)
+        d.image(shaded, 'Light on the wall')
         for feet, line in heights(wall).items():
             d.props(d.stroke(line_d(line), f'{feet:,} feet', 'Wall line', .8), opacity=55)
         _, _, base = read_wall()
