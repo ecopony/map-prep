@@ -12,6 +12,7 @@ members = [
     "projects/forest-loss",
     "projects/gorge-terraces",
     "projects/hillshade",
+    "projects/owens-aqueduct",
     "projects/rainfall",
     "projects/reclamation",
     "projects/rivers",
