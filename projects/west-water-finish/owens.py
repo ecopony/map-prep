@@ -329,23 +329,23 @@ def draw(stem, inset=None, model=None):
             d.label(1180, 514 + i * 21, s, 16.5, 'Line', style='Medium', justify='right')
 
         d.layer('Panel')
-        g = shapely.box(36, 1200, 284, 1548)
+        g = shapely.box(36, 1214, 284, 1562)
         d.props(d.shape(path_d(g), 'Panel', 'Panel'), opacity=90)
-        locator(d, 52, 1210, 140)
-        d.label(52, 1317, 'HOW TO READ IT', 12, style='Bold', tracking=90)
+        locator(d, 52, 1224, 140)
+        d.label(52, 1331, 'HOW TO READ IT', 12, style='Bold', tracking=90)
         for i, s in enumerate(('The wall is as high as the water is', 'above its end in Los Angeles, drawn',
                                f'about {round(page.EXAGGERATION, -1):.0f} times too high. The pipe',
                                'is as wide as the water it carries.')):
-            d.label(52, 1334 + i * 14.5, s, 12)
+            d.label(52, 1348 + i * 14.5, s, 12)
         # The scale of map 8. The second band is the water of this aqueduct.
-        for y, water, words in ((1401, 1, '1 million acre-feet a year'),
-                                (1422, .25, '250,000: this aqueduct')):
+        for y, water, words in ((1415, 1, '1 million acre-feet a year'),
+                                (1436, .25, '250,000: this aqueduct')):
             wide = water * MAF
             d.shape(path_d(shapely.box(52, y - wide / 2, 96, y + wide / 2), 0),
                     f'Key band, {water} million', 'Water')
             d.label(106, y + 4, words, 12)
         for i, s in enumerate(CREDIT):
-            d.label(52, 1450 + i * 10.1, s, 6.6, 'Soft ink')
+            d.label(52, 1464 + i * 10.1, s, 6.6, 'Soft ink')
         d.layer('Paper')
         paper_texture(paper, W, H, strength=4)
         d.texture(paper)
