@@ -52,8 +52,10 @@ SUFFIX = {'glow': '', 'beams': '-beams'}             # of the files of each look
 AMBER = (1.0, 0.72, 0.30)
 RED = (1.0, 0.16, 0.06)
 LAMP_HEIGHT = 1.6                                  # km above the ground, in the model
-LAMP_GAIN = {'glow': 1.35, 'beams': 2.6}
-AIR = 1.15                                         # light of a beam in the air
+LAMP_GAIN = {'glow': 1.35, 'beams': 3.4}
+MOONLIGHT = {'glow': 1.0, 'beams': 1.35}
+SHORE = {'glow': 0.0, 'beams': 0.24}              # brightness of the shoreline
+AIR = 1.70                                         # light of a beam in the air
 SATURATION = 0.75                                  # of the satellite image
 GREEN = 0.05                                       # part of the extra green that stays
 BEAM = 11.0                                        # degrees, half of the beam
@@ -172,6 +174,18 @@ def water(step):
     return (size[label] * step ** 2 > 3).astype('float32')
 
 
+def shoreline(sea, step, w, h):
+    """A line 3 pixels wide on the shore of the sea, 0 to 1. Rivers, lakes and channels
+    narrower than 700 m get none: two lines so near make a bright thread."""
+    kinds = mosaic(MASKS, '*_N{lat}_*_W12[1-6]_*.tif', step, 1.0, Resampling.nearest)
+    wide = ndimage.binary_opening(kinds == 1, np.ones((3, 3)), iterations=round(0.35 / step))
+    near = ndimage.binary_dilation(wide, iterations=max(2, round(0.3 / step)))
+    a = round(APRON / step)
+    near = Image.fromarray(near[a:-a, a:-a].astype('float32')).resize((w, h), Image.BILINEAR)
+    soft = ndimage.gaussian_filter(sea, 1.0)
+    return (4 * soft * (1 - soft)).clip(0, 1) ** 1.5 * np.asarray(near).clip(0, 1)
+
+
 def beams(rng, colors, hidden):
     """[(direction, color)]: a random direction in which the light can be seen."""
     while True:
@@ -269,7 +283,12 @@ def grade(z, sea, look, w):
     gray = (land_color @ LUMA)[..., None]
     dim = (0.65 * gray + 0.35 * land_color) / 0.42
     moon = moon.mean(axis=2, keepdims=True) / 0.8
+    night = night * MOONLIGHT[look]
     img = lamps * LAMP_GAIN[look] * ground + moon ** 1.6 * night * (dim * (1 - sea) + 0.30 * sea)
+
+    if SHORE[look]:
+        line = shoreline(sea[..., 0], (WIDTH + 2 * APRON) / z.shape[1], w, h)[..., None]
+        img += SHORE[look] * line * np.array([0.80, 0.95, 1.0])
 
     px = w / WIDTH                                 # pixels in 1 km
     rows, cols = np.mgrid[0:h, 0:w].astype('float32')

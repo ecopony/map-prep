@@ -50,7 +50,7 @@ PLACES = {
     'Alki Point': (EAST, 478, 'left'),
     'Point Robinson': (EAST, 530, 'left'),
     'Browns Point': (EAST, 566, 'left'),
-    'Gig Harbor': (545, 548, 'right'),
+    'Gig Harbor': (EAST, 608, 'left'),
     'Dofflemyer Point': (569, 680, 'left'),
     'Cape Flattery': (110, 292, 'right'),
     'Destruction Island': (150, 432, 'right'),
@@ -150,8 +150,10 @@ def draw(look):
         d.label(width / 2, 1120 + 9 * i, line, 6.2, 'Quiet', justify='center')
     if look == 'beams':
         lines = [
-            ('Name', 'One moment of one night.'), ('Name', 'Each beam ends where the light'),
-            ('Name', 'is lost from sight in clear air.'), ('Name', 'Its direction is random.'), None,
+            ('Name', 'Maps draw lighthouses as'), ('Name', 'circles. But a turning light'),
+            ('Name', 'points one way at a time.'), None,
+            ('Name', 'This is one moment of one night.'), ('Name', 'The directions are random. Each'),
+            ('Name', 'beam ends where the light is'), ('Name', 'lost from sight in clear air.'), None,
             ('Red', 'Red: a light that shows red,'), ('Red', 'or white and red in turn.')]
     else:
         lines = [
