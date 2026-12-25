@@ -58,8 +58,9 @@ SHORE = {'glow': 0.0, 'beams': 0.24}              # brightness of the shoreline
 AIR = 1.70                                         # light of a beam in the air
 SATURATION = 0.75                                  # of the satellite image
 GREEN = 0.05                                       # part of the extra green that stays
+CIRCLE = 0.34                                      # a lamp that does not turn / a beam
 BEAM = 11.0                                        # degrees, half of the beam
-SEED = 211                                         # for the direction of the beams
+SEED = 259                                         # for the direction of the beams
 LUMA = np.array([0.2126, 0.7152, 0.0722], 'float32')
 MOON = {'azimuth': 315, 'elevation': 40, 'softness': 6, 'sky': 0.35}
 
@@ -186,15 +187,43 @@ def shoreline(sea, step, w, h):
     return (4 * soft * (1 - soft)).clip(0, 1) ** 1.5 * np.asarray(near).clip(0, 1)
 
 
-def beams(rng, colors, hidden):
-    """[(direction, color)]: a random direction in which the light can be seen."""
-    while True:
-        a = rng.uniform(0, 360)
-        if hidden is None or (a - hidden[0]) % 360 > (hidden[1] - hidden[0]) % 360:
-            break
-    if colors == 'WR':                             # one side of the lens is red
-        return [(a, AMBER), ((a + 180) % 360, RED)]
-    return [(a, RED if colors == 'R' else AMBER)]
+def sector(start, end, color, reach, soft=1.5):
+    """Light in the directions from start to end, clockwise. None, None: all directions."""
+    if start is None:
+        return {'beam': None, 'half': 180, 'soft': soft, 'color': color, 'range': reach,
+                'gain': CIRCLE, 'air': 0}
+    width = (end - start) % 360
+    return {'beam': (start + width / 2) % 360, 'half': width / 2, 'soft': soft, 'color': color,
+            'range': reach, 'gain': CIRCLE, 'air': 0}
+
+
+def beam(angle, color, reach):
+    return {'beam': angle % 360, 'half': BEAM, 'soft': 0.35 * BEAM, 'color': color,
+            'range': reach, 'gain': 1, 'air': AIR}
+
+
+def pattern(name, colors, reach, rng):
+    """The light of one lamp at one moment: beams if it turns, or else a circle."""
+    hidden = lights.HIDDEN.get(name)
+    if name in lights.TURNS:
+        while True:                                # a direction in which it can be seen
+            a = rng.uniform(0, 360)
+            if hidden is None or (a - hidden[0]) % 360 > (hidden[1] - hidden[0]) % 360:
+                break
+        if name == 'Point Wilson':                 # steady white, and 3 red flash panels
+            return [sector(None, None, AMBER, reach)] + [
+                beam(a + turn, RED, reach) for turn in (0, 120, 240)]
+        if colors == 'WR':                         # one side of the lens is red
+            return [beam(a, AMBER, reach), beam(a + 180, RED, reach)]
+        return [beam(a, AMBER, reach)]
+    if name == 'Patos Island':
+        (a, b), (c, d) = lights.PATOS_RED
+        red = lights.PATOS_RED_RANGE * 1.852
+        return [sector(d, a, AMBER, reach), sector(a, b, RED, red),
+                sector(b, c, AMBER, reach), sector(c, d, RED, red)]
+    color = RED if colors == 'R' else AMBER
+    return [sector(hidden[1], hidden[0], color, reach) if hidden
+            else sector(None, None, color, reach)]
 
 
 def lamp_specs(z, step, look):
@@ -206,15 +235,16 @@ def lamp_specs(z, step, look):
         row, col = int((HEIGHT + APRON - y) / step), int((x + APRON) / step)
         ground = float(z[row, col]) / 1000 * EXAGGERATION
         if look == 'beams':
-            parts = beams(rng, colors, lights.HIDDEN.get(name))
+            parts = pattern(name, colors, reach / 1000, rng)
         else:                                      # a white flash, then a red one
             red = {'W': 0, 'WR': 0.28, 'R': 1}[colors]
-            parts = [(None, (1 - red) * np.array(AMBER) + red * np.array(RED))]
-        for angle, color in parts:
-            out.append({'name': name, 'x': x, 'y': y, 'z': ground + LAMP_HEIGHT,
-                        'lift': LAMP_HEIGHT, 'range': reach / 1000, 'radius': 0.12 if angle else 0.35,
-                        'color': [float(c) for c in color], 'power': 100.0,
-                        'beam': angle, 'half': BEAM, 'share': 1 / len(parts)})
+            color = (1 - red) * np.array(AMBER) + red * np.array(RED)
+            parts = [{**sector(None, None, color, reach / 1000), 'gain': 1}]
+        for part in parts:
+            out.append({**part, 'name': name, 'x': x, 'y': y, 'z': ground + LAMP_HEIGHT,
+                        'lift': LAMP_HEIGHT, 'radius': 0.12 if part['air'] else 0.35,
+                        'color': [float(c) for c in part['color']],
+                        'power': 100.0 * part['gain'], 'share': 1 / len(parts)})
     return out
 
 
@@ -299,12 +329,12 @@ def grade(z, sea, look, w):
         halo = 0.9 * np.exp(-(d / (0.16 * r)) ** 2) + 0.10 * np.exp(-d / (0.45 * r))
         core = 3.0 * np.exp(-(d / (0.075 * r)) ** 2)
         halo, core = halo * s['share'], core * s['share']
-        if s['beam'] is not None:                  # the beam in the sea air
+        if s['air']:                               # the beam in the sea air
             off = (np.degrees(np.arctan2(east, -south)) - s['beam'] + 180) % 360 - 180
-            soft = 0.35 * s['half']
+            soft = s['soft']
             wedge = ((s['half'] + soft - abs(off)) / (2 * soft)).clip(0, 1)
             wedge = wedge * wedge * (3 - 2 * wedge)
-            halo = 0.5 * halo + AIR * wedge * (1 - d / s['range']).clip(0) ** 1.2 / (1 + d / 7)
+            halo = 0.5 * halo + s['air'] * wedge * (1 - d / s['range']).clip(0) ** 1.2 / (1 + d / 7)
         img += halo[..., None] * np.array(s['color']) + core[..., None] * [1, 0.9, 0.7]
     img = 1 - np.exp(-1.25 * img)                  # soft shoulder: no hard white
     out = to_srgb(img) * 255 + np.random.default_rng(1).normal(0, 0.8, img.shape)

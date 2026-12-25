@@ -147,14 +147,17 @@ def draw(look):
         'Terrain: Copernicus GLO-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH '
         '2014–2018, provided under COPERNICUS by the European Union and ESA. Heights are 3.2 '
         'times true height, and the lamps are raised.']
+    d.label(width / 2, 1115, 'Map by Edward Copony', 9.5, 'Name', justify='center')
     for i, line in enumerate(credits):
-        d.label(width / 2, 1120 + 9 * i, line, 6.2, 'Quiet', justify='center')
+        d.label(width / 2, 1128 + 9 * i, line, 6.2, 'Quiet', justify='center')
     if look == 'beams':
         lines = [
-            ('Name', 'Maps draw lighthouses as'), ('Name', 'circles. But a turning light'),
-            ('Name', 'points one way at a time.'), None,
-            ('Name', 'This is one moment of one night.'), ('Name', 'The directions are random. Each'),
-            ('Name', 'beam ends where the light is'), ('Name', 'lost from sight in clear air.'), None,
+            ('Name', 'A lamp that stands still shines'), ('Name', 'in a circle. A lamp that turns'),
+            ('Name', 'throws beams.'), None,
+            ('Name', 'This is one moment of one night.'), ('Name', 'Nine lamps turn. Their directions'),
+            ('Name', 'are random, and most throw more'), ('Name', 'beams than are drawn.'), None,
+            ('Name', 'Light ends where it is lost from'), ('Name', 'sight in clear air. A cut circle'),
+            ('Name', 'is a light hidden on one side.'), None,
             ('Red', 'Red: a light that shows red,'), ('Red', 'or white and red in turn.')]
     else:
         lines = [
@@ -163,11 +166,11 @@ def draw(look):
             ('Name', 'land behind them in the dark.'), None,
             ('Red', 'Red: a light that shows red,'), ('Red', 'or white and red in turn.')]
     lines += [None, ('Quiet', 'Dark: the tower stands, but'), ('Quiet', 'its lamp is out.')]
-    y = 490
+    y, size, lead = (476, 10.5, 13.4) if look == 'beams' else (490, 11, 14.5)
     for line in lines:
         if line:
-            d.label(34, y, line[1], 11, line[0])
-        y += 14.5 if line else 7
+            d.label(34, y, line[1], size, line[0])
+        y += lead if line else 6.5
     return d
 
 

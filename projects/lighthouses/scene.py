@@ -111,24 +111,24 @@ def lamp(scene, light):
 
 
 def beam(nodes, links, math_node, light):
-    """1 inside the beam, 0.03 outside it, with a soft edge. Only the compass direction
+    """1 inside the beam, 0.03 outside it (0 for a sector), with a soft edge. Only the compass direction
     counts, so the beam lights the ground below the lamp and high slopes far away."""
     split = nodes.new('ShaderNodeSeparateXYZ')     # from the lamp to the ground
     links.new(nodes.new('ShaderNodeNewGeometry').outputs['Incoming'], split.inputs[0])
     x, y = split.outputs[0], split.outputs[1]
-    a, half = math.radians(light['beam']), math.radians(light['half'])
+    a, half, soft = (math.radians(light[k]) for k in ('beam', 'half', 'soft'))
     along = math_node('ADD', math_node('MULTIPLY', x, math.sin(a)),
                       math_node('MULTIPLY', y, math.cos(a)))
     flat = math_node('SQRT', math_node('ADD', math_node('MULTIPLY', x, x),
                                        math_node('MULTIPLY', y, y)))
-    off = math_node('ARCCOSINE', math_node('MINIMUM', math_node('DIVIDE', along, flat), 1.0))
+    off = math_node('ARCCOSINE', math_node('MINIMUM', math_node('DIVIDE', along, flat), 0.999999))
     ramp = nodes.new('ShaderNodeMapRange')
     ramp.interpolation_type = 'SMOOTHSTEP'
     links.new(off, ramp.inputs['Value'])
-    ramp.inputs['From Min'].default_value = half * 0.65
-    ramp.inputs['From Max'].default_value = half * 1.35
+    ramp.inputs['From Min'].default_value = half - soft
+    ramp.inputs['From Max'].default_value = half + soft
     ramp.inputs['To Min'].default_value = 1.0
-    ramp.inputs['To Max'].default_value = 0.03
+    ramp.inputs['To Max'].default_value = 0.03 if light['air'] else 0.0
     return ramp.outputs['Result']
 
 

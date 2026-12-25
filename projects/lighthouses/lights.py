@@ -50,6 +50,16 @@ HIDDEN = {
 }
 
 
+# The lights with a turning lens or beacon, from sources read on 2026-12-24. All others
+# send their flash in all directions at once. Evidence and conflicts: output/LAYERS.md.
+TURNS = {'Lime Kiln', 'New Dungeness', 'Point Wilson', 'Point No Point', 'West Point',
+         'Alki Point', 'Grays Harbor', 'North Head', 'Cape Disappointment'}
+
+# Directions from the light in which Patos Island shows red, and the red range in
+# nautical miles (OpenStreetMap). The Light List gives the sectors as bearings to it.
+PATOS_RED, PATOS_RED_RANGE = [(191.5, 239.5), (277, 294)], 6
+
+
 def degrees(dms):
     d, m, s = (float(v) for v in dms.split('-'))
     return d + m / 60 + s / 3600
