@@ -8,6 +8,7 @@ Draws on output/washington-night.png (or -beams.png), made by main.py. Writes
 lighthouses-of-washington.png and an editable .vectorcraft file. The full size is too
 large for git.
 """
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -116,7 +117,7 @@ def draw(look):
     d = Drawing('Lighthouses of Washington', width, height, COLORS, font=FONT)
     d.background('Night')
     night = Image.open(OUTPUT / f'washington-night{SUFFIX[look]}.png').convert('RGB')
-    under = CACHE / f'under{SUFFIX[look]}.png'     # save() reads it later
+    under = CACHE / f'under-{look}-{os.getpid()}.png'     # save() reads it later
     title_shadow(night).save(under)
     d.image(under, 'Night render')
 
@@ -176,3 +177,4 @@ if __name__ == '__main__':
     folder.mkdir(parents=True, exist_ok=True)
     look = sys.argv[sys.argv.index('--look') + 1] if '--look' in sys.argv else 'glow'
     draw(look).save(folder / f'lighthouses-of-washington{SUFFIX[look]}', ppi)
+    (CACHE / f'under-{look}-{os.getpid()}.png').unlink()
