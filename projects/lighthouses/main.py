@@ -3,9 +3,10 @@
     uv run main.py fetch        # download the terrain and water tiles
     uv run main.py --draft      # small and fast, to look at the light
     uv run main.py              # full size
+    uv run main.py --look beams # turning beams, not round glows
     uv run main.py --no-render  # grade again from the renders in cache/
 
-Writes output/washington-night.png, the picture under the sheet; finish.py draws the
+Writes output/washington-night.png (or -beams.png), the picture under the sheet; finish.py draws the
 title, the names and the key on it in VectorCraft. Reads Copernicus GLO-90 tiles from
 ~/geospatial-resources. Set BLENDER if Blender is not in the default macOS place.
 """
@@ -46,11 +47,17 @@ WEST, SOUTH = 326.0, 5044.0                        # km, lower left corner
 APRON = 12.0                                       # km of terrain outside the sheet
 EXAGGERATION = 3.2
 
+SUFFIX = {'glow': '', 'beams': '-beams'}             # of the files of each look
+
 AMBER = (1.0, 0.72, 0.30)
 RED = (1.0, 0.16, 0.06)
 LAMP_HEIGHT = 1.6                                  # km above the ground, in the model
-LAMP_GAIN = 1.35
-SATURATION = 0.85                                  # of the satellite image
+LAMP_GAIN = {'glow': 1.35, 'beams': 2.6}
+AIR = 1.15                                         # light of a beam in the air
+SATURATION = 0.75                                  # of the satellite image
+GREEN = 0.05                                       # part of the extra green that stays
+BEAM = 11.0                                        # degrees, half of the beam
+SEED = 211                                         # for the direction of the beams
 LUMA = np.array([0.2126, 0.7152, 0.0722], 'float32')
 MOON = {'azimuth': 315, 'elevation': 40, 'softness': 6, 'sky': 0.35}
 
@@ -165,29 +172,47 @@ def water(step):
     return (size[label] * step ** 2 > 3).astype('float32')
 
 
-def lamp_specs(z, step):
-    out = []
+def beams(rng, colors, hidden):
+    """[(direction, color)]: a random direction in which the light can be seen."""
+    while True:
+        a = rng.uniform(0, 360)
+        if hidden is None or (a - hidden[0]) % 360 > (hidden[1] - hidden[0]) % 360:
+            break
+    if colors == 'WR':                             # one side of the lens is red
+        return [(a, AMBER), ((a + 180) % 360, RED)]
+    return [(a, RED if colors == 'R' else AMBER)]
+
+
+def lamp_specs(z, step, look):
+    out, rng = [], np.random.default_rng(SEED)
     for name, lon, lat, reach, colors in lights.washington():
         if not reach:
             continue
         x, y = (float(v) for v in to_sheet(lon, lat))
         row, col = int((HEIGHT + APRON - y) / step), int((x + APRON) / step)
         ground = float(z[row, col]) / 1000 * EXAGGERATION
-        color = np.array(RED if colors == 'R' else AMBER)
-        if colors == 'WR':                         # a white flash, then a red one
-            color = 0.72 * color + 0.28 * np.array(RED)
-        out.append({'name': name, 'x': x, 'y': y, 'z': ground + LAMP_HEIGHT,
-                    'lift': LAMP_HEIGHT, 'range': reach / 1000, 'radius': 0.35,
-                    'color': [float(c) for c in color], 'power': 100.0})
+        if look == 'beams':
+            parts = beams(rng, colors, lights.HIDDEN.get(name))
+        else:                                      # a white flash, then a red one
+            red = {'W': 0, 'WR': 0.28, 'R': 1}[colors]
+            parts = [(None, (1 - red) * np.array(AMBER) + red * np.array(RED))]
+        for angle, color in parts:
+            out.append({'name': name, 'x': x, 'y': y, 'z': ground + LAMP_HEIGHT,
+                        'lift': LAMP_HEIGHT, 'range': reach / 1000, 'radius': 0.12 if angle else 0.35,
+                        'color': [float(c) for c in color], 'power': 100.0,
+                        'beam': angle, 'half': BEAM, 'share': 1 / len(parts)})
     return out
 
 
-def render(z, step, pixels, samples):
+def render(z, step, pixels, samples, look):
     np.save(CACHE / 'heights.npy', (z.clip(min=0) / 1000 * EXAGGERATION).astype('float32'))
     spec = {'heights': str(CACHE / 'heights.npy'), 'step': step, 'x0': -APRON, 'y0': -APRON,
             'width': WIDTH, 'height': HEIGHT, 'pixels': pixels, 'samples': samples,
-            'lights': lamp_specs(z, step), 'moon': MOON,
-            'lamps': str(CACHE / 'lamps'), 'moonlight': str(CACHE / 'moon')}
+            'lights': lamp_specs(z, step, look), 'moon': MOON,
+            'lamps': str(CACHE / f'lamps-{look}-{pixels[0]}')}
+    moon = CACHE / f'moon-{pixels[0]}'             # the same for each look
+    if not moon.with_suffix('.npy').exists():
+        spec['moonlight'] = str(moon)
     (CACHE / 'spec.json').write_text(json.dumps(spec, indent=1))
     run = subprocess.run([BLENDER, '-b', '--factory-startup', '--python',
                           str(HERE / 'scene.py'), '--', str(CACHE / 'spec.json')],
@@ -214,14 +239,22 @@ def ground_color(w, h):
     near = ndimage.distance_transform_edt(hole, return_distances=False, return_indices=True)
     img = img[near[0], near[1]]
     y = (img @ LUMA)[..., None].clip(1e-4)
+    # Forest is too green under a yellow lamp. Only the green above the other bands goes
+    # down, so sand, towns and snow keep their color.
+    img = img.copy()
+    img[..., 1] -= (1 - GREEN) * (img[..., 1] - img[..., [0, 2]].max(axis=2)).clip(0)
     color = y + (img - y) * SATURATION
     return (color / y * 0.80 * (y / 0.11) ** 0.62).clip(0, 1.25)
 
 
-def grade(z, sea):
+def to_linear(c):
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def grade(z, sea, look, w):
     """Lamps + moon, times the color of land and water, plus the glow in the air."""
-    lamps, moon = np.load(CACHE / 'lamps.npy'), np.load(CACHE / 'moon.npy')
-    h, w = lamps.shape[:2]
+    lamps, moon = np.load(CACHE / f'lamps-{look}-{w}.npy'), np.load(CACHE / f'moon-{w}.npy')
+    h = lamps.shape[0]
     inner = z.shape[1] * APRON / (WIDTH + 2 * APRON)
     a = round(inner)
     sea = sea[a:-a, a:-a]
@@ -236,15 +269,23 @@ def grade(z, sea):
     gray = (land_color @ LUMA)[..., None]
     dim = (0.65 * gray + 0.35 * land_color) / 0.42
     moon = moon.mean(axis=2, keepdims=True) / 0.8
-    img = lamps * LAMP_GAIN * ground + moon ** 1.6 * night * (dim * (1 - sea) + 0.30 * sea)
+    img = lamps * LAMP_GAIN[look] * ground + moon ** 1.6 * night * (dim * (1 - sea) + 0.30 * sea)
 
     px = w / WIDTH                                 # pixels in 1 km
     rows, cols = np.mgrid[0:h, 0:w].astype('float32')
-    for s in lamp_specs(z, (WIDTH + 2 * APRON) / z.shape[1]):
-        d = np.hypot(cols - s['x'] * px, rows - (HEIGHT - s['y']) * px) / px
+    for s in lamp_specs(z, (WIDTH + 2 * APRON) / z.shape[1], look):
+        east, south = cols / px - s['x'], rows / px - (HEIGHT - s['y'])
+        d = np.hypot(east, south)
         r = s['range'] ** 0.5
         halo = 0.9 * np.exp(-(d / (0.16 * r)) ** 2) + 0.10 * np.exp(-d / (0.45 * r))
         core = 3.0 * np.exp(-(d / (0.075 * r)) ** 2)
+        halo, core = halo * s['share'], core * s['share']
+        if s['beam'] is not None:                  # the beam in the sea air
+            off = (np.degrees(np.arctan2(east, -south)) - s['beam'] + 180) % 360 - 180
+            soft = 0.35 * s['half']
+            wedge = ((s['half'] + soft - abs(off)) / (2 * soft)).clip(0, 1)
+            wedge = wedge * wedge * (3 - 2 * wedge)
+            halo = 0.5 * halo + AIR * wedge * (1 - d / s['range']).clip(0) ** 1.2 / (1 + d / 7)
         img += halo[..., None] * np.array(s['color']) + core[..., None] * [1, 0.9, 0.7]
     img = 1 - np.exp(-1.25 * img)                  # soft shoulder: no hard white
     out = to_srgb(img) * 255 + np.random.default_rng(1).normal(0, 0.8, img.shape)
@@ -252,17 +293,19 @@ def grade(z, sea):
 
 
 def main():
-    draft = '--draft' in sys.argv
     CACHE.mkdir(exist_ok=True)
     OUTPUT.mkdir(exist_ok=True)
     if 'fetch' in sys.argv:
         fetch()
         return fetch_imagery()
-    step = 0.3 if draft else 0.1
+    draft = '--draft' in sys.argv
+    look = sys.argv[sys.argv.index('--look') + 1] if '--look' in sys.argv else 'glow'
+    step, pixels = (0.3, (1080, 1440)) if draft else (0.1, (3600, 4800))
     z = terrain(step)
     if '--no-render' not in sys.argv:
-        render(z, step, (1080, 1440) if draft else (3600, 4800), 64 if draft else 256)
-    grade(z, water(step)).save(CACHE / 'draft.png' if draft else OUTPUT / 'washington-night.png')
+        render(z, step, pixels, 64 if draft else 256, look)
+    grade(z, water(step), look, pixels[0]).save(
+        CACHE / f'draft-{look}.png' if draft else OUTPUT / f'washington-night{SUFFIX[look]}.png')
 
 
 if __name__ == '__main__':

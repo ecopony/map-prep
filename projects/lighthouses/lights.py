@@ -39,6 +39,17 @@ WASHINGTON = {
 }
 
 
+# Compass directions, from the light, in which it cannot be seen: start and end, clockwise.
+# The Light List gives bearings from the sea to the light, so these are 180 degrees away.
+# For North Head it says "obscured eastward of 181", which is the land side.
+HIDDEN = {
+    'North Head': (1, 180),
+    'Turn Point': (80.5, 177),
+    'Browns Point': (37, 182),
+    'Gig Harbor': (342, 93),
+}
+
+
 def degrees(dms):
     d, m, s = (float(v) for v in dms.split('-'))
     return d + m / 60 + s / 3600

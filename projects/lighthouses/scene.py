@@ -104,8 +104,32 @@ def lamp(scene, light):
     falloff.inputs['Strength'].default_value = light['power']
     strength = math_node('MULTIPLY', math_node('MULTIPLY', edge, lift),
                          falloff.outputs['Constant'])
+    if light['beam'] is not None:
+        strength = math_node('MULTIPLY', strength, beam(nodes, links, math_node, light))
     links.new(strength, nodes['Emission'].inputs['Strength'])
     return obj
+
+
+def beam(nodes, links, math_node, light):
+    """1 inside the beam, 0.03 outside it, with a soft edge. Only the compass direction
+    counts, so the beam lights the ground below the lamp and high slopes far away."""
+    split = nodes.new('ShaderNodeSeparateXYZ')     # from the lamp to the ground
+    links.new(nodes.new('ShaderNodeNewGeometry').outputs['Incoming'], split.inputs[0])
+    x, y = split.outputs[0], split.outputs[1]
+    a, half = math.radians(light['beam']), math.radians(light['half'])
+    along = math_node('ADD', math_node('MULTIPLY', x, math.sin(a)),
+                      math_node('MULTIPLY', y, math.cos(a)))
+    flat = math_node('SQRT', math_node('ADD', math_node('MULTIPLY', x, x),
+                                       math_node('MULTIPLY', y, y)))
+    off = math_node('ARCCOSINE', math_node('MINIMUM', math_node('DIVIDE', along, flat), 1.0))
+    ramp = nodes.new('ShaderNodeMapRange')
+    ramp.interpolation_type = 'SMOOTHSTEP'
+    links.new(off, ramp.inputs['Value'])
+    ramp.inputs['From Min'].default_value = half * 0.65
+    ramp.inputs['From Max'].default_value = half * 1.35
+    ramp.inputs['To Min'].default_value = 1.0
+    ramp.inputs['To Max'].default_value = 0.03
+    return ramp.outputs['Result']
 
 
 def moon(scene, spec):
