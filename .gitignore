@@ -37,3 +37,4 @@ projects/west-water-finish/output/owens-*-render.png
 # The night render of the lighthouse map is large; main.py makes it
 projects/lighthouses/output/washington-night.png
 projects/lighthouses/output/washington-night-beams.png
+projects/lighthouses/output/coast-night*.png
