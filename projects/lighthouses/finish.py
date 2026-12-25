@@ -82,10 +82,15 @@ def draw():
     d.layer('Title and key')
     d.label(width / 2, 1096, 'LIGHTHOUSES OF WASHINGTON', 42, 'Title', justify='center',
             tracking=170)
-    d.label(width / 2, 1126, 'Terrain: Copernicus GLO-90 © DLR e.V. 2010–2014 and © Airbus '
-            'Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European '
-            'Union and ESA. Lights: USCG Light List, Volume VI, 2025; OpenStreetMap '
-            'contributors. Heights are 3.2 times true height, and the lamps are raised.', 6.2, 'Quiet', justify='center')
+    credits = [
+        'Imagery: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data '
+        '(2021) processed by ESA WorldCover consortium. Lights: USCG Light List, Volume VI, '
+        '2025; OpenStreetMap contributors.',
+        'Terrain: Copernicus GLO-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH '
+        '2014–2018, provided under COPERNICUS by the European Union and ESA. Heights are 3.2 '
+        'times true height, and the lamps are raised.']
+    for i, line in enumerate(credits):
+        d.label(width / 2, 1120 + 9 * i, line, 6.2, 'Quiet', justify='center')
     lines = [
         ('Name', 'The lighthouses light this'), ('Name', 'land. Each glow ends where'),
         ('Name', 'the light is lost from sight on'), ('Name', 'a clear night. Hills leave the'),

@@ -33,6 +33,9 @@ HERE = Path(__file__).resolve().parent
 OUTPUT, CACHE = HERE / 'output', HERE / 'cache'
 DEM = Path.home() / 'geospatial-resources' / 'copernicus-dem-90m'
 TILES, MASKS = DEM / 'tiles', DEM / 'water'
+IMAGERY = Path.home() / 'geospatial-resources' / 'sentinel-2-worldcover-2021'
+S2_LIST = 'https://esa-worldcover-s2.s3.amazonaws.com/?list-type=2&prefix='
+S2 = 'https://esa-worldcover-s2.s3.amazonaws.com/rgbnir/2021'
 SOURCE = 'https://copernicus-dem-90m.s3.amazonaws.com'
 
 # The sheet: 12 x 16 inches, UTM zone 10N, 24 km to the inch (1:945,000).
@@ -46,6 +49,9 @@ EXAGGERATION = 3.2
 AMBER = (1.0, 0.72, 0.30)
 RED = (1.0, 0.16, 0.06)
 LAMP_HEIGHT = 1.6                                  # km above the ground, in the model
+LAMP_GAIN = 1.35
+SATURATION = 0.85                                  # of the satellite image
+LUMA = np.array([0.2126, 0.7152, 0.0722], 'float32')
 MOON = {'azimuth': 315, 'elevation': 40, 'softness': 6, 'sky': 0.35}
 
 
@@ -93,6 +99,49 @@ def mosaic(folder, pattern, step, empty, resampling):
                 reproject(rasterio.band(src, 1), part, dst_transform=affine, dst_crs=CRS,
                           dst_nodata=np.nan, resampling=resampling)
             out = np.where(np.isnan(part), out, part)
+    np.save(path, out)
+    return out
+
+
+def fetch_imagery():
+    """Download the Sentinel-2 mosaic of 2021 at 80 m: the overview, not the 10 m image."""
+    IMAGERY.mkdir(parents=True, exist_ok=True)
+
+    def get(cell):
+        path = IMAGERY / f'{cell}.tif'
+        url = f'{S2}/{cell[:3]}/ESA_WorldCover_10m_2021_v200_{cell}_S2RGBNIR.tif'
+        if path.exists():
+            return
+        if urllib.request.urlopen(f'{S2_LIST}{url.split(".com/")[1]}').read().count(b'<Key>') == 0:
+            return                                 # a cell with sea only
+        with rasterio.open('/vsicurl/' + url) as src:
+            size = src.width // 8
+            data = src.read([1, 2, 3], out_shape=(3, size, size))
+            profile = {**src.profile, 'width': size, 'height': size, 'count': 3,
+                       'transform': src.transform * src.transform.scale(8), 'blockxsize': 256,
+                       'blockysize': 256}
+        with rasterio.open(path, 'w', **profile) as dst:
+            dst.write(data)
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(get, [f'N{lat}W{lon}' for lat in range(45, 50)
+                            for lon in range(121, 127)]))
+
+
+def imagery(w, h):
+    """Reflectance of the ground on the pixels of the sheet, 0 to 1, and where it exists."""
+    path = CACHE / f'imagery-{w}.npy'
+    if path.exists():
+        return np.load(path)
+    px = WIDTH * 1000 / w
+    affine = from_origin(WEST * 1000, (SOUTH + HEIGHT) * 1000, px, px)
+    out = np.zeros((3, h, w), 'float32')
+    for tile in sorted(IMAGERY.glob('*.tif')):
+        part = np.zeros((3, h, w), 'float32')
+        with rasterio.open(tile) as src:
+            reproject(rasterio.band(src, [1, 2, 3]), part, dst_transform=affine, dst_crs=CRS,
+                      src_nodata=0, dst_nodata=0, resampling=Resampling.bilinear)
+        out = np.where(part > 0, part, out)
+    out = np.moveaxis(out, 0, -1) / 10000
     np.save(path, out)
     return out
 
@@ -152,6 +201,23 @@ def to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
+def ground_color(w, h):
+    """The satellite image as paint for the model, about 0 to 1.2.
+
+    Forest reflects only 2 to 3 percent of the light, so its true color under a lamp is
+    black. The curve lifts the dark ground and keeps the hue. The mosaic has holes in the
+    brightest snow and no open sea: holes take the color of the nearest pixel, and
+    grade() paints all the water.
+    """
+    img = imagery(w, h)
+    hole = (img <= 0).any(axis=2)
+    near = ndimage.distance_transform_edt(hole, return_distances=False, return_indices=True)
+    img = img[near[0], near[1]]
+    y = (img @ LUMA)[..., None].clip(1e-4)
+    color = y + (img - y) * SATURATION
+    return (color / y * 0.80 * (y / 0.11) ** 0.62).clip(0, 1.25)
+
+
 def grade(z, sea):
     """Lamps + moon, times the color of land and water, plus the glow in the air."""
     lamps, moon = np.load(CACHE / 'lamps.npy'), np.load(CACHE / 'moon.npy')
@@ -162,12 +228,15 @@ def grade(z, sea):
     # Blur, enlarge, then make the edge sharp again: a smooth shore with no stair steps.
     sea = Image.fromarray(ndimage.gaussian_filter(sea, 0.8)).resize((w, h), Image.BICUBIC)
     sea = ((np.asarray(sea) - 0.5) * 3 + 0.5).clip(0, 1)[..., None]
-    land_color = np.array([0.80, 0.80, 0.78])
-    sea_color = np.array([0.36, 0.33, 0.33])
+    land_color = ground_color(w, h)
+    sea_color = np.array([0.29, 0.300, 0.385])
     night = np.array([0.0085, 0.0150, 0.0275])        # the moon on flat land
     ground = land_color * (1 - sea) + sea_color * sea
+    # Moonlight shows brightness and little color.
+    gray = (land_color @ LUMA)[..., None]
+    dim = (0.65 * gray + 0.35 * land_color) / 0.42
     moon = moon.mean(axis=2, keepdims=True) / 0.8
-    img = lamps * LAMP_GAIN * ground + moon ** 1.6 * night * (1 - 0.70 * sea)
+    img = lamps * LAMP_GAIN * ground + moon ** 1.6 * night * (dim * (1 - sea) + 0.30 * sea)
 
     px = w / WIDTH                                 # pixels in 1 km
     rows, cols = np.mgrid[0:h, 0:w].astype('float32')
@@ -182,15 +251,13 @@ def grade(z, sea):
     return Image.fromarray(out.clip(0, 255).round().astype('uint8'))
 
 
-LAMP_GAIN = 1.0
-
-
 def main():
     draft = '--draft' in sys.argv
     CACHE.mkdir(exist_ok=True)
     OUTPUT.mkdir(exist_ok=True)
     if 'fetch' in sys.argv:
-        return fetch()
+        fetch()
+        return fetch_imagery()
     step = 0.3 if draft else 0.1
     z = terrain(step)
     if '--no-render' not in sys.argv:
