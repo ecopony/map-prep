@@ -146,10 +146,9 @@ def draw(look):
         '2025; OpenStreetMap contributors.',
         'Terrain: Copernicus GLO-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH '
         '2014–2018, provided under COPERNICUS by the European Union and ESA. Heights are 3.2 '
-        'times true height, and the lamps are raised.']
-    d.label(width / 2, 1115, 'Map by Edward Copony', 9.5, 'Name', justify='center')
+        'times true height, and the lamps are raised. Map by Edward Copony.']
     for i, line in enumerate(credits):
-        d.label(width / 2, 1128 + 9 * i, line, 6.2, 'Quiet', justify='center')
+        d.label(width / 2, 1120 + 9 * i, line, 6.2, 'Quiet', justify='center')
     if look == 'beams':
         lines = [
             ('Name', 'A lamp that stands still shines'), ('Name', 'in a circle. A lamp that turns'),
